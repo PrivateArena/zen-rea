@@ -34,7 +34,7 @@ telemetry/leaderboard/cloud-save/update-manifest only. Consequence: `Rizin/Cutte
 | `work/10_evidence/` | 2 REA inventory bundles (45 MB each) |
 | `work/25_scripts/` | scripts-only recovery — the fast place to grep/read GDScript |
 | `work/30_recovered/` | full recovered project, 2.0 GB, 26,746 files (the only copy since `40_mod` was deleted 2026-11-19) |
-| `work/60_patches/` | **the live patch layer + all mod work.** `PATCH_SYSTEM.md` = findings (§7 balance map, §10 update behaviour, §14 + §19 = migrations, §20 = the scripted pipeline, **§22 = the 0.2.11 bridge split + the manifest rework + mod v16**, **§23 = the card economy + mod v17 MVP odds**). `SWORD_WINGS_FARM_GUIDE.md` = the tier-`slots` item bug (`ITEM_TIERS[slots]` multiplies every base mod) + the Endless Tower run-clock/chest farming recipe; §11 = the scripted Naght Sieger wings award, the "Mítico" grade and the Emperium altar as a third mint source, §12 = mod v15. `effective_0.2.12/` = **the 180 `.gd` tree the game really runs** (git-tracked source; `effective_0.2.7/`, `effective_0.2.3/`, `effective_0.2.4/` kept as history). `update.sh` = one command after an official patch (`layer_sync.sh` ingest+tag → `layer_diff.sh` report → `mod_apply.sh` re-apply+audit), `build.sh` = compile→pack→verify→install (version **and pack name** from `state.json` via `layer_env.sh`), `lint-allow.txt` = intentionally-replaced shipped lines, `mod-latest.patch` / `mod-0.2.12.patch`, `orig/` = **the only pristine pack backups** (`patch_0.2.3/0.2.4/0.2.5/0.2.7/0.2.12.pck`; the 228 MB bridge is *not* copied — its sha256+size go to the tracked `work/logs/layer-hashes-<ver>.txt`, and `work/logs/layer-manifest-<ver>.tsv` records the mount set) |
+| `work/60_patches/` | **the live patch layer + all mod work.** `PATCH_SYSTEM.md` = findings (§7 balance map, §10 update behaviour, §14 + §19 = migrations, §20 = the scripted pipeline, **§22 = the 0.2.11 bridge split + the manifest rework + mod v16**, **§23 = the card economy + mod v17 MVP odds**, §24 = Morroc spawn, **§25 = the level-up rarity ramp + mod v19**). `SWORD_WINGS_FARM_GUIDE.md` = the tier-`slots` item bug (`ITEM_TIERS[slots]` multiplies every base mod) + the Endless Tower run-clock/chest farming recipe; §11 = the scripted Naght Sieger wings award, the "Mítico" grade and the Emperium altar as a third mint source, §12 = mod v15. `effective_0.2.12/` = **the 180 `.gd` tree the game really runs** (git-tracked source; `effective_0.2.7/`, `effective_0.2.3/`, `effective_0.2.4/` kept as history). `update.sh` = one command after an official patch (`layer_sync.sh` ingest+tag → `layer_diff.sh` report → `mod_apply.sh` re-apply+audit), `build.sh` = compile→pack→verify→install (version **and pack name** from `state.json` via `layer_env.sh`), `lint-allow.txt` = intentionally-replaced shipped lines, `mod-latest.patch` / `mod-0.2.12.patch`, `orig/` = **the only pristine pack backups** (`patch_0.2.3/0.2.4/0.2.5/0.2.7/0.2.12.pck`; the 228 MB bridge is *not* copied — its sha256+size go to the tracked `work/logs/layer-hashes-<ver>.txt`, and `work/logs/layer-manifest-<ver>.tsv` records the mount set) |
 | `work/50_roundtrip/` | write-path sandbox; `REPORT.md` = the verified patch recipe; `launch_test/` = ready-to-run fixture |
 | `work/logs/` | `pck-files.txt`, `verify.baseline.json`, per-run logs |
 | `PROJECT_OVERVIEW.md` (env) · `work/README.md` (dir map) | boot reading |
@@ -50,9 +50,15 @@ Key numbers: env 830 MB on nvme; work 2.8 GB on `/media/jang/free` (6.2 GB free 
    on a conflict instead of shipping one, and **dies** if a mounted pack is missing. Install only after a
    play-test: `./update.sh --skip-sync --install`.
 
-1. **Play-test mod v18 on 0.2.12** *(human — `./play.sh`, no args after `--`; **v17 is what is installed**,
-   v18 = v17 + the Satan Morroc spawn knob is built and waiting on this test; v18 also carries the
-   never-play-tested v16 port)*: check the new **Satan Morroc rate** first (§24) — the omen + boss should now
+1. **Play-test mod v19 on 0.2.12** *(human — `./play.sh`, no args after `--`; **v17 is what is installed**,
+   v19 = v18 + the rarity ramp is built and waiting on this test; v19 also carries the never-play-tested
+   v16 port + v18 Morroc knob)*: check the new **level-up rarity ramp** first (§25) — at eff_stat(luk) ≥ 42
+   (a real LUK 74, so any late-game build) an offer should be **Épica or Legendaria 95 % of the time,
+   Legendaria ≈ 1 in 2.1**, Común essentially never (0.01 %) and Rara 1 in 20; `user://mod_probe_choices.txt`
+   prints the live blended `weights=[…]` + `luk=`). Watch the side effect: every Legendaria also gives
+   **+1 to all stats**, so expect ~240 all-stat points per run (v18: ~50) — if that is too much, move the
+   last two rows of `MOD_CHOICE_W_MAX` (`player.gd:28`) to re-split the 94.99 %, then `./build.sh --deep --install`.
+   Then the **Satan Morroc rate** (§24) — the omen + boss should now
    appear in ≈7 runs out of 10 on an eligible map (Geffen-region and up, danger ≥ 5; never in Endless Tower,
    one per run) somewhere around 5:00–6:00, and `+5 niveles` on every hero at the kill. Retune
    `MOD_MORROC_SPAWN` at `game_data.gd:10563` (1.43 → 50 %, 2.86 → always), then
@@ -61,7 +67,8 @@ Key numbers: env 830 MB on nvme; work 2.8 GB on `/media/jang/free` (6.2 GB free 
    list; 7 → ~17 expected at `MOD_MVP_CARD_MULT 2.4` (`game_data.gd:10553`; retune there, then `./build.sh --deep --install`).
    Then the 0.2.12-specific things: the altar mix (Emperium ≈1 spawn in 5, its
    guard fight → MVP Treasure Box + 1 level), Star Crumb rate with the fused `_hits()` roll + Golden Poring
-   source (the devs rewrote that roll in 0.2.4), legendary frequency (≈1 in 10 offers), `×1.5` XP against the
+   source (the devs rewrote that roll in 0.2.4), legendary frequency (**1 in 2 offers** at the top of the
+   v19 ramp, §25; was ≈1 in 10), `×1.5` XP against the
    new curve, and the new content the mod deliberately does **not** touch (`rebel`/`thief_arts`/`job_board`/
    `kafra_walk`/`build_card`, world bosses, combos). `./play.sh --probe` (probe files in `user://`), retune the
    `MOD_*` constants → `./build.sh --deep --install`.
@@ -114,6 +121,26 @@ cd work/60_patches && ./update.sh --dry-run      # what the next official patch 
 
 ## Log
 
+**2026-11-29 (latest)** — **mod v19: the level-up rarity ramp (built `f3968144486ad448…`, NOT installed pending
+the play-test)** — player: v4's `[52,27,15,6]` is still too mild; want Común 0.01 % and Rara 5 % *once luck has
+climbed to 42*, the rest to Épica + Legendaria. Full write-up **§25**. The shipped luck term could never do
+it: `minf(w[0] - 20.0, CHOICE_LUK_SHIFT 1.2 * eff_stat("luk"))` floors Común at 20.0 weight (16.8 %), rescales
+the other rows by the literal `30.0` so the **total weight is not preserved**, and with our weights saturates at
+luck 26.7. So those 4 shipped lines are replaced (new `lint-allow.txt` rows, left in the source as a comment)
+and luck now ramps the **profile**: `lerpf(MOD_CHOICE_W, MOD_CHOICE_W_MAX, clampf(luk/42, 0, 1))` with
+`MOD_CHOICE_W_MAX = [0.01, 5.0, 47.495, 47.495]` — read straight as percentages, they sum to 100 and the roll is
+`w/Σw`; even Epic:Legendary split per the ask, retune by moving the last two rows. `42.0` is in `eff_stat`
+units = the shipped ceiling `(70-20)/1.2 = 41.7` = a **real LUK 74** (`_capped` charges `OVERSTAT_EFF 0.5` past
+`MAX_STAT 10`). Measured with the real function body + the shipped prefix-sum roll, 200 k rolls per luck
+(`work/logs/choice_odds_v19/`, verbatim extraction by `mk_probe.py`): target cell exact — 0.0100 / 5.00 /
+47.495 / 47.495, i.e. **1 Legendaria every 2.11 offers** and v19 ≥ v18 on the top two tiers at every luck.
+Probe `mod_probe_choices.txt` now prints the *blended* weights + the luck (`weights=[0.01, 5.0, 47.495, 47.495]
+luk=70.5`), because `MOD_CHOICE_W` alone no longer describes an offer. Flagged for the play-test: every
+Legendaria also carries the shipped `all_stats: 1` (`player.gd:6342`), so ~240 all-stat points per run instead
+of ~50 — that is the dominant power effect. `mod_apply.sh --check` 0/0/0, 50 old sites (the 51st was the probe
+line, which no longer mentions `MOD_CHOICE_W`) + 4 `new?` sites all in `_roll_rarity()`; `build.sh --deep`
+clean, `player: every source line present in the bytecode`; shadow audit clean.
+
 **2026-11-27** — **mod v18: Satan Morroc spawn chance (built `e76c6c75432c6870…`, NOT installed pending the
 play-test)** — player asked how the +5-levels MVP is rolled. Full path written up as **§24**: it is
 `MorrocEvent`, not `game_data` spawn tables — one fixed `randf() < MORROC.chance 0.35` per run
@@ -129,7 +156,7 @@ run, endless 1/500 s → 1/410 s. 2 line rewrites (+2 `lint-allow.txt` rows), co
 Deliberately untouched: the `danger ≥ 5` gate, the one-per-run limit, the arena radius (smaller arena = a
 worse fight).
 
-**2026-11-26 (latest)** — **mod v17: MVP-card-only odds (built + installed `77100149e20fbc9f…`)** —
+**2026-11-26** — **mod v17: MVP-card-only odds (built + installed `77100149e20fbc9f…`)** —
 play-test report: ~7 MVP cards per run at Hell 15 / Oath 40, wanted ≥ double, nothing else touched. One
 knob `MOD_MVP_CARD_MULT 2.4` (§23). Three findings: a boss MVP card is **not** difficulty-scaled
 (`main.gd:12843` computes `× danger_cards()`, `:12852` overwrites the whole value with `MVP_CARD_CHANCE`, so

@@ -13,11 +13,19 @@ static var mod_mech_hits: = 0
 static var mod_mech_capped: = 0
 static var mod_mech_saved: = 0.0
 static var mod_mech_worst: = 0.0
-# [MOD] Level-up rarity weights, replacing GameData.CHOICE_RARITY w = [70, 22, 7, 1] (sum 100 -> a
-# Legendaria offer is 1.0% at 0 luck, 2.7% at the luck ceiling). Probabilities are w[i]/sum(w), so
-# these give 52% / 27% / 15% / 6.0% = 6x the shipped legendary rate. steps (levels granted) and the
-# all_stats bonus still come from the shipped table, and luck still shifts weight out of Comun.
+# [MOD] Level-up rarity weights AT 0 LUCK, replacing GameData.CHOICE_RARITY w = [70, 22, 7, 1] (sum
+# 100 -> a Legendaria offer is 1.0% at 0 luck, 2.7% at the shipped luck ceiling). Probabilities are
+# w[i]/sum(w), so these give 52% / 27% / 15% / 6.0% = 6x the shipped legendary rate. steps (levels
+# granted) and the all_stats bonus still come from the shipped table.
 const MOD_CHOICE_W: = [52.0, 27.0, 15.0, 6.0]
+# [MOD] ...and the profile at the TOP of the luck ramp: the two arrays are blended linearly in
+# eff_stat("luk"), so luck carries Común 52% -> 0.01% and Rara 27% -> 5%, and the remaining 94.99%
+# splits even between Épica and Legendaria (47.495% each - move the split by editing those two rows).
+# MOD_CHOICE_LUK_MAX 42.0 is the shipped saturation point (shipped cap (70-20)/CHOICE_LUK_SHIFT 1.2 =
+# 41.7), so the same luck that used to max out the vanilla shift now completes the whole ramp; past it
+# the profile is fixed. eff_stat 42 == a real LUK of 74 (MAX_STAT 10, then OVERSTAT_EFF 0.5).
+const MOD_CHOICE_LUK_MAX: = 42.0
+const MOD_CHOICE_W_MAX: = [0.01, 5.0, 47.495, 47.495]
 static var mod_choice_n: = [0, 0, 0, 0]
 static var mod_choice_rolls: = 0
 # [MOD] Flat run-XP multiplier. Every point of run XP enters through add_xp below (kill gems, co-op
@@ -26,7 +34,7 @@ static var mod_choice_rolls: = 0
 # the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 # EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 const MOD_XP_MULT: = 1.5
-const MOD_TAG: = "mod-v18 on 0.2.12 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0"
+const MOD_TAG: = "mod-v19 on 0.2.12 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,5,47.5,47.5] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0"
 
 
 signal leveled_up
@@ -6138,15 +6146,23 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
 	var w: Array[float] = []
 	for t in table:
 		w.append(float(t.w))
-	# [MOD] swap the rarity weights (the roll below, the luck shift and the tier->steps/all_stats lookup
-	# all keep using the shipped table, so nothing else about the offer changes)
+	# [MOD] swap the rarity weights (the roll below and the tier->steps/all_stats lookup keep using the
+	# shipped table, so nothing else about the offer changes)
 	if MOD_CHOICE_W.size() == w.size():
 		for i in w.size():
 			w[i] = float(MOD_CHOICE_W[i])
-	var shift: = minf(w[0] - 20.0, GameData.CHOICE_LUK_SHIFT * eff_stat("luk"))
-	w[0] -= shift
-	for i in range(1, w.size()):
-		w[i] += shift * w[i] / 30.0
+	# [MOD] luck ramps the profile instead of shifting mass out of Comun: the shipped block below
+	# hard-floors w[0] at 20.0 (minf(w[0] - 20.0, ...)), hands the freed weight to the other rows
+	# divided by the constant 30.0 (so the total is not preserved) and saturates at 32 weight points
+	# with MOD_CHOICE_W. Replaced by a linear blend to MOD_CHOICE_W_MAX over MOD_CHOICE_LUK_MAX luck.
+	# var shift: = minf(w[0] - 20.0, GameData.CHOICE_LUK_SHIFT * eff_stat("luk"))
+	# w[0] -= shift
+	# for i in range(1, w.size()):
+	# 	w[i] += shift * w[i] / 30.0
+	if MOD_CHOICE_W_MAX.size() == w.size():
+		var ramp: = clampf(eff_stat("luk") / MOD_CHOICE_LUK_MAX, 0.0, 1.0)
+		for i in w.size():
+			w[i] = lerpf(w[i], float(MOD_CHOICE_W_MAX[i]), ramp)
 	var total: = 0.0
 	for x in w:
 		total += x
@@ -6167,9 +6183,9 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
 	mod_choice_n[tier] += 1
 	mod_choice_rolls += 1
 	if mod_choice_rolls % 64 == 1:
-		var txt: = "rolls=%d  Comun=%d  Rara=%d  Epica=%d  Legendaria=%d  P(legend)=%.1f%%  weights=%s" % [
+		var txt: = "rolls=%d  Comun=%d  Rara=%d  Epica=%d  Legendaria=%d  P(legend)=%.1f%%  luk=%.1f  weights=%s" % [
 			mod_choice_rolls, mod_choice_n[0], mod_choice_n[1], mod_choice_n[2], mod_choice_n[3], 
-			100.0 * mod_choice_n[3] / mod_choice_rolls, str(MOD_CHOICE_W)]
+			100.0 * mod_choice_n[3] / mod_choice_rolls, eff_stat("luk"), str(w)]
 		print("MODPROBE choices: ", txt)
 		var cf: = FileAccess.open("user://mod_probe_choices.txt", FileAccess.WRITE)
 		if cf != null:

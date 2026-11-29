@@ -76,6 +76,8 @@ gdre_export.log
 /work/logs/emp_cadence/*
 !/work/logs/mvp_cards/
 /work/logs/mvp_cards/*
+!/work/logs/choice_odds_v19/
+/work/logs/choice_odds_v19/*
 !/work/logs/*/sim.gd
 !/work/logs/*/mk_probe.py
 !/work/logs/*/project.godot

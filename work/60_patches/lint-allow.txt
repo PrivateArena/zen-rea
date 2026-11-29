@@ -47,3 +47,12 @@ const MOD_TAG: = "mod-v13 on 0.2.7 caps: clock=3.0 tower_floor=90 trap_pct=0.10 
 const MOD_TAG: = "mod-v14 on 0.2.7 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16]"
 	elif randf() < float(data.chance):
 		if world.time - _last_at >= float(data.endless_gap) and randf() < float(data.endless_chance):
+# SUPERSEDED mod-v19 (_roll_rarity, core/player.gd): the shipped luck shift. Replaced by a linear blend
+# from MOD_CHOICE_W to MOD_CHOICE_W_MAX over MOD_CHOICE_LUK_MAX eff_stat("luk") - the shipped form
+# cannot express the target odds (it floors Común at 20.0 weight, i.e. ~17% at MOD_CHOICE_W, and it
+# rescales the other rows by /30.0 so the total weight is not preserved). Kept in the source as a
+# comment block, so these four rows are the lines that no longer execute.
+	var shift: = minf(w[0] - 20.0, GameData.CHOICE_LUK_SHIFT * eff_stat("luk"))
+	w[0] -= shift
+	for i in range(1, w.size()):
+		w[i] += shift * w[i] / 30.0

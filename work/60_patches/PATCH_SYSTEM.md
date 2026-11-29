@@ -425,6 +425,9 @@ P(tier) = `w/Σw`, and luck moves mass out of Común (`shift = min(w0 - 20, 1.2 
 at 0 luck a legendary is **1 %** and even at the luck ceiling only **2.7 %**. No pity, no per-run cap,
 no per-stage/danger/time ramp — that 1 % is all you ever get.
 
+**SUPERSEDED by §25 (mod v19):** the shipped luck shift quoted below no longer runs, and `MOD_CHOICE_W` is
+only the **0-luck** row of the new ramp. Everything in this section is mod v4..v18 behaviour, kept as history.
+
 **The change** is a pure insertion in `_roll_rarity`, so `game_data.gd` stays byte-untouched: the
 shipped table is read, then `w` is overwritten with `MOD_CHOICE_W = [52, 27, 15, 6]`; the roll, the
 luck shift, `steps` and `all_stats` still come from the shipped rows, and `rarity` still indexes
@@ -1101,3 +1104,72 @@ their functions + 2 `new?` sites correctly placed in `plan()` / `_schedule()`; `
 (13 files, `morroc_event: every source line present in the bytecode`); no new format strings, the only
 textual change outside the knob is the `mod-v17` → `mod-v18` prefix in the cards-probe header
 (`main.gd:4278`). v18 = v17 + this knob, so the pending v17 play-test covers both.
+
+## 25. Mod v19 — level-up rarity: the luck ramp replaces the luck shift (built, pack sha `f3968144486ad448…`, not installed)
+
+**Ask.** v4's `[52, 27, 15, 6]` (§12) is still too mild. Push it so that while luck climbs to **42** — the
+point where the *shipped* luck term saturates — an offer is **Común 0.01 %**, **Rara 5 %**, and the rest is
+split between **Épica** and **Legendaria**.
+
+**Why the shipped mechanism could not express that.** §12 kept the dev's luck term on top of our weights:
+
+```gd
+	var shift: = minf(w[0] - 20.0, GameData.CHOICE_LUK_SHIFT * eff_stat("luk"))   # CHOICE_LUK_SHIFT 1.2
+	w[0] -= shift
+	for i in range(1, w.size()):
+		w[i] += shift * w[i] / 30.0
+```
+
+Three hard limits: Común can never fall below **20.0 weight** (16.8 % of offers at best), the freed weight is
+divided by the literal `30.0` so the **total is not preserved** (that is why Rara overtakes the whole table at
+mid luck), and with `MOD_CHOICE_W[0] = 52` the shift saturates at **26.7** luck, not 42. So those four lines
+are replaced — the new `lint-allow.txt` rows, kept in the source as a comment block — and luck now ramps the
+*profile*:
+
+```gd
+	var ramp: = clampf(eff_stat("luk") / MOD_CHOICE_LUK_MAX, 0.0, 1.0)      # 42.0
+	w[i] = lerpf(w[i], float(MOD_CHOICE_W_MAX[i]), ramp)                     # [0.01, 5, 47.495, 47.495]
+```
+
+`MOD_CHOICE_W_MAX` is read directly as four percentages: they sum to 100 and the roll is `w[i]/Σw`, so no
+normalisation hides behind the numbers. `MOD_CHOICE_LUK_MAX 42.0` is in `eff_stat` units and equals the
+shipped ceiling `(70 − 20)/1.2 = 41.7` — the luck that used to max out the vanilla shift now completes the
+whole ramp. It is **eff_stat 42 = a real LUK 74**, because `_capped()` (`player.gd:1487`) charges only
+`OVERSTAT_EFF 0.5` past `MAX_STAT 10`; a LUK 131 build (eff_stat 70.5) is past it. The Epic : Legendary
+split is even per the ask; move the last two rows of `MOD_CHOICE_W_MAX` to re-split the 94.99 %
+(`[0.01, 5, 66.5, 28.49]` keeps the v4 ratio of 15 : 6 ≈ 2.5 : 1).
+
+**Measured**, `work/logs/choice_odds_v19/` — `mk_probe.py` cuts the real `_roll_rarity` prologue out of
+`effective_0.2.12` (only `GameData.` → const and `eff_stat("luk")` → parameter) and replays it plus the
+shipped prefix-sum roll 200 000× per luck under headless 4.7.2. Exact and measured agree to sampling noise:
+
+| eff_luk | v18 (shift) Com / Rar / Epi / **Leg** % | v19 (ramp) Com / Rar / Epi / **Leg** % |
+| --- | --- | --- |
+| 0 | 52.0 / 27.0 / 15.0 / **6.00** | 52.0 / 27.0 / 15.0 / **6.00** |
+| 10 | 37.3 / 35.3 / 19.6 / **7.84** | 39.6 / 21.8 / 22.7 / **15.88** |
+| 21 | 23.3 / 43.2 / 24.0 / **9.59** | 26.0 / 16.0 / 31.2 / **26.75** |
+| 26.7 (v18 ceiling) | 16.8 / 46.8 / 26.0 / **10.40** | 18.9 / 13.0 / 35.7 / **32.38** |
+| 42 = the target | 16.8 / 46.8 / 26.0 / **10.40** | **0.0100 / 5.00 / 47.495 / 47.495** |
+| 70.5 (LUK 131) | 16.8 / 46.8 / 26.0 / **10.40** | **0.0100 / 5.00 / 47.495 / 47.495** |
+
+At the target the mod is 4.6× v18 on legendary; **Épica + Legendaria = 94.99 % of offers**, i.e. 1 Legendaria
+every 2.11 offers. v19 is never worse than v18 on the top two tiers at any luck (Rara drops on purpose — that
+mass is what pays for Épica).
+
+**Side effects — read this one.** A Legendaria offer carries the shipped `all_stats: 1`
+(`CHOICE_RARITY`, applied at `player.gd:6342-6345`: `+1 × worth` to **every** stat, clamped at
+`STAT_HARD_CAP 999`). §12 measured ~500 rarity rolls per run, so a high-luck run now gets **~240 all-stat
+points instead of ~50** (v4: ~35). That is the game's own reward, amplified: it is the dominant power effect
+of this change, bigger than the extra `steps`. If it overshoots, lower the last row of `MOD_CHOICE_W_MAX`
+(the split knob above) rather than `MOD_CHOICE_LUK_MAX`.
+
+Probe `user://mod_probe_choices.txt` now prints the **live blended** weights and the luck that produced them
+(`… luk=70.5  weights=[0.01, 5.0, 47.495, 47.495]`) instead of the static base array — `MOD_CHOICE_W` alone no
+longer describes an offer. Format string exercised headless first (`odds_0.2.12_v19.txt`).
+
+**Checks** — `mod_apply.sh --check`: 0 conflicts / 0 moved sites / 0 lint gaps; 50 old knob sites still in
+their functions (the 51st was the probe line, which no longer mentions `MOD_CHOICE_W`) and 4 `new?` sites,
+all in `_roll_rarity()`; `build.sh --deep`: 13 files, `player: every source line present in the bytecode`,
+shadow audit clean. Scope is still exactly §12's (level-up, Sage start box, reroll, banish replacement,
+autopick, host rolls in co-op) — gear drops, gacha, star smith, tower wheel and Morroc toys untouched, and
+`ui/guide.gd:77` still quotes the vanilla odds. v19 = v18 + this, so the pending play-test covers both.
