@@ -14674,15 +14674,36 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
 	if e.def.get("elite", false):
 		if randf() < GameData.POWER_ELITE_CHANCE:
-			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.POWER_DROPS.keys().pick_random())
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
 	else:
-		for id in GameData.POWER_DROPS:
-			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult * drop):
-				_drop_power(e.position + Vector3(0.6, 0, -0.4), id)
-				break
+		# [MOD] The shipped form rolled the four POWER_DROPS chances independently and took the first hit.
+		# One roll over the merged probability is the same event (see GameData.mod_power_chance), and the id
+		# now comes from MOD_POWER_W instead of from the per-id "chance" weights.
+		if randf() < any.call(GameData.mod_power_chance() * special_mult * drop):
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
+
+
+# [MOD] measured power-drop mix -> user://mod_probe_power.txt. Counts what actually SPAWNED (a drop you walk
+# away from is still counted), every 16th power drop, so the play-test reads the real percentages off the
+# single choke point all three spawn sites share.
+static var mod_power_n: = {}
+static var mod_power_total: = 0
 
 
 func _drop_power(at: Vector3, id: String) -> void :
+	if GameData.POWER_DROPS.has(id):
+		mod_power_total += 1
+		mod_power_n[id] = int(mod_power_n.get(id, 0)) + 1
+		if mod_power_total % 16 == 1:
+			var s: = "power_drops=%d  want=%s  " % [mod_power_total, str(GameData.MOD_POWER_W)]
+			for k in GameData.POWER_DROPS.keys():
+				var n: = int(mod_power_n.get(str(k), 0))
+				s += "%s=%d(%.1f%%)  " % [str(k), n, 100.0 * float(n) / maxf(1.0, float(mod_power_total))]
+			print("MODPROBE power: ", s)
+			var f: = FileAccess.open("user://mod_probe_power.txt", FileAccess.WRITE)
+			if f != null:
+				f.store_string(s + "\nat=" + Time.get_datetime_string_from_system() + "\n")
+				f.close()
 	_drop_item(at, "power", id, "item_" + id)
 
 
@@ -14898,7 +14919,7 @@ func _break_prop(e: Enemy) -> void :
 	if randf() < float(loot.potion):
 		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
 	if randf() < float(loot.power):
-		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())
+		_drop_power(map.random_point_around(e.position, 0.8), GameData.mod_power_pick())
 	elif randf() < float(loot.branch):
 		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
 

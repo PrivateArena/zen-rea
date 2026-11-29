@@ -1173,3 +1173,73 @@ all in `_roll_rarity()`; `build.sh --deep`: 13 files, `player: every source line
 shadow audit clean. Scope is still exactly §12's (level-up, Sage start box, reroll, banish replacement,
 autopick, host rolls in co-op) — gear drops, gacha, star smith, tower wheel and Morroc toys untouched, and
 `ui/guide.gd:77` still quotes the vanilla odds. v19 = v18 + this, so the pending play-test covers both.
+
+## 26. Mod v20 — power drops: Bubble Gum + Berserk Potion only (built, pack sha `e92d36207f20de85…`, not installed)
+
+**Ask.** Frozen Rose and Token of Siegfried are worse than useless to this build: the freeze walks the crowd
+*towards* you slower (fewer kills per second), and 2.5 s of immunity swallows the on-hit / on-damage procs you
+are standing in a mob to trigger. Both down to **1 % of the power drops you pick up**, the other two powers up
+to a higher share, nothing else touched.
+
+**The shipped mechanism is three sites and two different rules** (`PowerUp`s, not `PowerUp`s — the ids live in
+`GameData.POWER_DROPS`, `game_data.gd:10583`):
+
+| site | shipped | drop id chosen by |
+| --- | --- | --- |
+| `World._drop_specials`, normal kill (`main.gd:14645`) | four independent rolls, `chance` × `special_mult` × `drop`, wrapped in the `any()` fused-crowd correction, first hit `break`s | the four `chance` values ⇒ **36.4 % / 21.2 % / 21.2 % / 21.2 %** |
+| elite kill, same func (`:14642`) | `POWER_ELITE_CHANCE 0.15`, then | `POWER_DROPS.keys().pick_random()` ⇒ **25 % each** |
+| `_break_prop` (`:14867`) | `PROPS[].power`, then | `pick_random()` ⇒ **25 % each** |
+
+So editing the `chance:` fields alone would have moved **one** of the three paths, and `chance` is a *per-kill*
+probability, not a share — setting it to `0.01` would have made Frozen Rose 28× **more** frequent. All three
+sites therefore now call one weighted picker, and the knob is expressed in percent of drops:
+
+```gd
+const MOD_POWER_W: = {"bubble_gum": 49.0, "berserk_potion": 49.0, "siegfried_token": 1.0, "frozen_rose": 1.0}
+const MOD_POWER_RATE: = 1.0          # how OFTEN, separate from WHICH
+```
+
+`mod_power_pick()` (`game_data.gd`, verbatim pattern from §18's altar loop) draws the id; `mod_power_chance()`
+returns the merged per-kill probability `1 - Π(1 - chance × MOD_POWER_RATE)`, which the kill site feeds through
+the shipped `any.call(...)` exactly as the four rolls were. An id missing from `MOD_POWER_W` (a power the devs
+add later) keeps weight 1.0 rather than disappearing. The rewritten lines are the six
+`lint-allow.txt` rows of this release; the four-roll loop is gone, so `_drop_specials` is now shorter.
+
+**Measured** — `work/logs/power_mix/` (`mk_probe.py` lifts `POWER_DROPS` + both `MOD_` consts + both static
+funcs + the shipped `any` lambda verbatim into `powermix.gd`; `sim.gd` runs it under headless 4.7.2, 1 M draws):
+
+| | bubble_gum | siegfried_token | berserk_potion | frozen_rose | any drop / kill |
+| --- | --- | --- | --- | --- | --- |
+| shipped, normal kill | 36.4 % | 21.2 % | 21.2 % | 21.2 % | 0.16490 % |
+| **v20, normal kill** | **49.0 %** | **1.0 %** | **49.0 %** | **1.0 %** | **0.16490 %** |
+| shipped, elite / prop | 25 % | 25 % | 25 % | 25 % | per `POWER_ELITE_CHANCE` / `PROPS[].power` |
+| **v20, elite / prop** | **49 %** | **1 %** | **49 %** | **1 %** | unchanged |
+| change per kill | ×1.35 | **×0.047 (21× rarer)** | ×2.31 | **×0.047 (21× rarer)** | ×1.00 |
+
+The two rules are provably the *same event*, not an approximation: `P(none)` is
+`Π(1-any(p_i)) = (Π(1-p_i))^fused = 1-any(1-Π(1-p_i))`, so the merged roll matches the four independent ones to
+9 decimals at fused = 1 / 2 / 8 / 30 (0.16490 / 0.32953 / 1.31161 / 4.83052 %) — a fused crowd of 30 is
+deliberately tested because that is where a naive merge would drift. 1 M calls of `mod_power_pick()` measure
+48.99 / 1.00 / 49.01 / 1.00 % against the 49/1/49/1 weights.
+
+**How often that is in practice.** At `MOD_POWER_RATE 1.0` a power drop appears every **606 kills**, so
+≈16.5 per 10 000 kills: 8.1 Bubble Gum, 8.1 Berserk Potion, **0.17 each** of the two now-unwanted ones
+(was 3.5 each). Elites fire their own `0.15` roll and props their own `PROPS[].power`, both also on the new
+mix. If 1 % of the drops still feels like too many Frozen Roses, drop the knob to 0; if the whole power-drop
+*cadence* is too slow, `MOD_POWER_RATE` 2 / 3 / 5 → one every 303 / 202 / 122 kills and the mix stays 49/49/1/1.
+
+**Probe** — `user://mod_probe_power.txt`, written from `_drop_power()` (`main.gd:14693` in the v20 tree), the single choke
+point all three spawn sites share, every 16th power drop: `power_drops=N want={…} bubble_gum=12(48.0%) …`.
+It counts what **spawned**, not what you collected (walk away from one and it is still counted), which is the
+quantity `MOD_POWER_W` controls. Static counters, so they survive restarts within a process but not across.
+
+**Untouched on purpose:** the `chance` values themselves (only the read site changed, so a dev retuning them
+still moves our rate), `POWER_ELITE_CHANCE`, `PROPS[].power`, `special_mult`, the loot-`drop` modifier, the
+durations / `mods` / `radius` of the four powers, `LEGEND_POWERS` and `SKILL_POWERS` (different tables, reached
+by other paths), and `ui/debug_menu.gd:951`, which still lists all four ids for manual spawning.
+
+**Checks** — `mod_apply.sh --check`: 0 conflicts / 0 moved sites / 0 lint gaps, 50 old knob sites still in
+their functions; `build.sh --deep`: 13 files, `main: every source line present in the bytecode` and
+`game_data:` only the known v13 gacha re-wrap line to inspect, shadow audit clean. New format string
+(`"   %-13s %9.5f%%…"`) exercised headless before shipping (§11 lesson); `work/logs/power_mix/` is committed
+(the tool — regenerate the numbers with the command in its README). v20 = v19 + this, so the pending v19 play-test covers all three.

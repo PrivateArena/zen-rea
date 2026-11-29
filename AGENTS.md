@@ -34,7 +34,7 @@ telemetry/leaderboard/cloud-save/update-manifest only. Consequence: `Rizin/Cutte
 | `work/10_evidence/` | 2 REA inventory bundles (45 MB each) |
 | `work/25_scripts/` | scripts-only recovery — the fast place to grep/read GDScript |
 | `work/30_recovered/` | full recovered project, 2.0 GB, 26,746 files (the only copy since `40_mod` was deleted 2026-11-19) |
-| `work/60_patches/` | **the live patch layer + all mod work.** `PATCH_SYSTEM.md` = findings (§7 balance map, §10 update behaviour, §14 + §19 = migrations, §20 = the scripted pipeline, **§22 = the 0.2.11 bridge split + the manifest rework + mod v16**, **§23 = the card economy + mod v17 MVP odds**, §24 = Morroc spawn, **§25 = the level-up rarity ramp + mod v19**). `SWORD_WINGS_FARM_GUIDE.md` = the tier-`slots` item bug (`ITEM_TIERS[slots]` multiplies every base mod) + the Endless Tower run-clock/chest farming recipe; §11 = the scripted Naght Sieger wings award, the "Mítico" grade and the Emperium altar as a third mint source, §12 = mod v15. `effective_0.2.12/` = **the 180 `.gd` tree the game really runs** (git-tracked source; `effective_0.2.7/`, `effective_0.2.3/`, `effective_0.2.4/` kept as history). `update.sh` = one command after an official patch (`layer_sync.sh` ingest+tag → `layer_diff.sh` report → `mod_apply.sh` re-apply+audit), `build.sh` = compile→pack→verify→install (version **and pack name** from `state.json` via `layer_env.sh`), `lint-allow.txt` = intentionally-replaced shipped lines, `mod-latest.patch` / `mod-0.2.12.patch`, `orig/` = **the only pristine pack backups** (`patch_0.2.3/0.2.4/0.2.5/0.2.7/0.2.12.pck`; the 228 MB bridge is *not* copied — its sha256+size go to the tracked `work/logs/layer-hashes-<ver>.txt`, and `work/logs/layer-manifest-<ver>.tsv` records the mount set) |
+| `work/60_patches/` | **the live patch layer + all mod work.** `PATCH_SYSTEM.md` = findings (§7 balance map, §10 update behaviour, §14 + §19 = migrations, §20 = the scripted pipeline, **§22 = the 0.2.11 bridge split + the manifest rework + mod v16**, **§23 = the card economy + mod v17 MVP odds**, §24 = Morroc spawn, **§25 = the level-up rarity ramp + mod v19, **§26 = the power-drop mix + mod v20**). `SWORD_WINGS_FARM_GUIDE.md` = the tier-`slots` item bug (`ITEM_TIERS[slots]` multiplies every base mod) + the Endless Tower run-clock/chest farming recipe; §11 = the scripted Naght Sieger wings award, the "Mítico" grade and the Emperium altar as a third mint source, §12 = mod v15. `effective_0.2.12/` = **the 180 `.gd` tree the game really runs** (git-tracked source; `effective_0.2.7/`, `effective_0.2.3/`, `effective_0.2.4/` kept as history). `update.sh` = one command after an official patch (`layer_sync.sh` ingest+tag → `layer_diff.sh` report → `mod_apply.sh` re-apply+audit), `build.sh` = compile→pack→verify→install (version **and pack name** from `state.json` via `layer_env.sh`), `lint-allow.txt` = intentionally-replaced shipped lines, `mod-latest.patch` / `mod-0.2.12.patch`, `orig/` = **the only pristine pack backups** (`patch_0.2.3/0.2.4/0.2.5/0.2.7/0.2.12.pck`; the 228 MB bridge is *not* copied — its sha256+size go to the tracked `work/logs/layer-hashes-<ver>.txt`, and `work/logs/layer-manifest-<ver>.tsv` records the mount set) |
 | `work/50_roundtrip/` | write-path sandbox; `REPORT.md` = the verified patch recipe; `launch_test/` = ready-to-run fixture |
 | `work/logs/` | `pck-files.txt`, `verify.baseline.json`, per-run logs |
 | `PROJECT_OVERVIEW.md` (env) · `work/README.md` (dir map) | boot reading |
@@ -50,9 +50,12 @@ Key numbers: env 830 MB on nvme; work 2.8 GB on `/media/jang/free` (6.2 GB free 
    on a conflict instead of shipping one, and **dies** if a mounted pack is missing. Install only after a
    play-test: `./update.sh --skip-sync --install`.
 
-1. **Play-test mod v19 on 0.2.12** *(human — `./play.sh`, no args after `--`; **v17 is what is installed**,
-   v19 = v18 + the rarity ramp is built and waiting on this test; v19 also carries the never-play-tested
-   v16 port + v18 Morroc knob)*: check the new **level-up rarity ramp** first (§25) — at eff_stat(luk) ≥ 42
+1. **Play-test mod v20 on 0.2.12** *(human — `./play.sh`, no args after `--`; **v17 is what is installed**,
+   v20 = v19 + the power-drop mix is built and waiting on this test; v20 also carries the never-play-tested
+   v16 port + v18 Morroc knob)*: first the **power-drop mix** (§26) — `user://mod_probe_power.txt` should read
+   ≈ 49 % Bubble Gum / 49 % Berserk Potion / 1 % Frozen Rose / 1 % Token of Siegfried; retune the mix at
+   `MOD_POWER_W` (`game_data.gd:10604`) or the overall cadence at `MOD_POWER_RATE` (1.0 = one power drop per
+   606 kills, as shipped). Then the **level-up rarity ramp** (§25) — at eff_stat(luk) ≥ 42
    (a real LUK 74, so any late-game build) an offer should be **Épica or Legendaria 95 % of the time,
    Legendaria ≈ 1 in 2.1**, Común essentially never (0.01 %) and Rara 1 in 20; `user://mod_probe_choices.txt`
    prints the live blended `weights=[…]` + `luk=`). Watch the side effect: every Legendaria also gives
@@ -121,7 +124,26 @@ cd work/60_patches && ./update.sh --dry-run      # what the next official patch 
 
 ## Log
 
-**2026-11-29 (latest)** — **mod v19: the level-up rarity ramp (built `f3968144486ad448…`, NOT installed pending
+**2026-11-29 (latest)** — **mod v20: the power-drop mix (built `e92d36207f20de85…`, NOT installed pending the
+play-test)** — player: Frozen Rose and Token of Siegfried are negative-value drops (the freeze walks the crowd in
+slower = fewer kills; 2.5 s immunity swallows the on-hit procs a tank build stands still to proc). Both to **1 % of
+the power drops you pick up**, Bubble Gum + Berserk Potion to 49 % each. Full write-up **§26**. `chance` in
+`POWER_DROPS` is a *per-kill* probability, not a share, and only **one** of the three spawn sites reads it: an
+elite kill (`main.gd:14642`) and a broken prop (`:14867`) pick the id with `keys().pick_random()` = 25 % each, so
+editing the const alone would have left half the drops wrong, and setting it to `0.01` would have made Frozen Rose
+28× *more* frequent. All three sites now go through one weighted picker `mod_power_pick()`, with the mix in
+`MOD_POWER_W` (percent of drops, sums to 100) and frequency kept separate in `MOD_POWER_RATE` (1.0 = shipped). The
+four independent rolls + `break` became one roll over `mod_power_chance()` = `1 - Π(1-chance)` — provably the same
+event even through the fused-crowd `any()` (`P(none) = Π(1-any(p)) = (Π(1-p))^fused`), measured identical to 9
+decimals at fused 1/2/8/30 in `work/logs/power_mix/` (verbatim extraction, 1 M draws: picker = 48.99/1.00/49.01/1.00
+against 49/1/49/1). Per kill: bubble_gum ×1.35, berserk_potion ×2.31, the other two ×0.047 (21× rarer); 1 power drop
+per 606 kills, so ~0.17 Frozen Rose per 100k kills instead of 3.5. New probe `user://mod_probe_power.txt` from the
+single choke point `_drop_power()`. 6 `lint-allow.txt` rows (the removed `for id` loop + the two `pick_random()`
+calls); `mod_apply.sh --check` 0/0/0 with 50 old sites, `build.sh --deep` clean (`main: every source line present in
+the bytecode`), shadow audit clean. Untouched: the `chance` values themselves, `POWER_ELITE_CHANCE`, `PROPS[].power`,
+`special_mult`, durations/mods/radius, `LEGEND_POWERS`/`SKILL_POWERS`, `debug_menu`.
+
+**2026-11-29** — **mod v19: the level-up rarity ramp (built `f3968144486ad448…`, NOT installed pending
 the play-test)** — player: v4's `[52,27,15,6]` is still too mild; want Común 0.01 % and Rara 5 % *once luck has
 climbed to 42*, the rest to Épica + Legendaria. Full write-up **§25**. The shipped luck term could never do
 it: `minf(w[0] - 20.0, CHOICE_LUK_SHIFT 1.2 * eff_stat("luk"))` floors Común at 20.0 weight (16.8 %), rescales

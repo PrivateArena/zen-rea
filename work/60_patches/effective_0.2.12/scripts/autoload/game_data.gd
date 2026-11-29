@@ -10593,6 +10593,47 @@ const POWER_DROPS: = {
 		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
 }
 
+# [MOD] MOD_POWER_W: the MIX of power drops, in percent of every power drop that spawns (rows sum to 100).
+# Shipped mix: the four "chance" values are independent per-kill rolls, so on a normal kill bubble_gum is
+# 36.4% of the power drops and each of the other three 21.2%; on an elite kill (POWER_ELITE_CHANCE 0.15) and
+# on a broken prop (PROPS[].power) the id is `POWER_DROPS.keys().pick_random()` = 25% each. All three sites
+# now go through mod_power_pick(), so the numbers below are literally the mix you pick up.
+# frozen_rose (freezes the crowd = it reaches you slower, fewer kills) and siegfried_token (2.5 s of immunity
+# swallows every on-hit / on-damage proc you are tanking for) down to 1% each; bubble_gum (double zeny +
+# double cards + full-screen magnet, 30 s) and berserk_potion (+100% dmg, aspd/ haste/ move, 12 s) split 49/49.
+const MOD_POWER_W: = {"bubble_gum": 49.0, "berserk_potion": 49.0, "siegfried_token": 1.0, "frozen_rose": 1.0}
+
+# [MOD] MOD_POWER_RATE: how OFTEN a power drop appears, kept independent of the mix above. 1.0 = exactly as
+# shipped (the four chances sum to 0.165% per normal kill, before special_mult / drop / the fused-crowd
+# correction), 2.0 = twice as often. Applied per id inside mod_power_chance() so the "at least one of the four"
+# product stays exact.
+const MOD_POWER_RATE: = 1.0
+
+
+# [MOD] Probability that a kill drops SOME power (shipped per-id chances scaled by MOD_POWER_RATE, merged the
+# way World._drop_specials rolls them: 1 - product(1 - p), so 1 - product(1 - p*rate) is the same shape).
+static func mod_power_chance() -> float:
+	var none: = 1.0
+	for id in POWER_DROPS:
+		none *= 1.0 - clampf(float(POWER_DROPS[id].chance) * MOD_POWER_RATE, 0.0, 1.0)
+	return 1.0 - none
+
+
+# [MOD] Weighted id over POWER_DROPS by MOD_POWER_W. An id with no row (a power the devs add later) keeps
+# weight 1.0, so it still drops until it gets a row above.
+static func mod_power_pick() -> String:
+	var ids: Array = POWER_DROPS.keys()
+	var total: = 0.0
+	for id in ids:
+		total += float(MOD_POWER_W.get(id, 1.0))
+	var r: = randf() * total
+	for id in ids:
+		r -= float(MOD_POWER_W.get(id, 1.0))
+		if r <= 0.0:
+			return str(id)
+	return str(ids[0])
+
+
 const SKILL_POWERS: = {
 
 	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 

@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.2.12/scripts/autoload/game_data.gd b/work/60_patches/effective_0.2.12/scripts/autoload/game_data.gd
-index 99431c4..a7be5f9 100644
+index 99431c4..aa48ccf 100644
 --- a/work/60_patches/effective_0.2.12/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.2.12/scripts/autoload/game_data.gd
 @@ -1628,9 +1628,17 @@ const COSMETIC_RARITY: = {
@@ -97,6 +97,54 @@ index 99431c4..a7be5f9 100644
  const CARD_LUK_BONUS: = 0.02
  
  const ELITE_CARD_CHANCE: = 0.076
+@@ -10537,6 +10593,47 @@ const POWER_DROPS: = {
+ 		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
+ }
+ 
++# [MOD] MOD_POWER_W: the MIX of power drops, in percent of every power drop that spawns (rows sum to 100).
++# Shipped mix: the four "chance" values are independent per-kill rolls, so on a normal kill bubble_gum is
++# 36.4% of the power drops and each of the other three 21.2%; on an elite kill (POWER_ELITE_CHANCE 0.15) and
++# on a broken prop (PROPS[].power) the id is `POWER_DROPS.keys().pick_random()` = 25% each. All three sites
++# now go through mod_power_pick(), so the numbers below are literally the mix you pick up.
++# frozen_rose (freezes the crowd = it reaches you slower, fewer kills) and siegfried_token (2.5 s of immunity
++# swallows every on-hit / on-damage proc you are tanking for) down to 1% each; bubble_gum (double zeny +
++# double cards + full-screen magnet, 30 s) and berserk_potion (+100% dmg, aspd/ haste/ move, 12 s) split 49/49.
++const MOD_POWER_W: = {"bubble_gum": 49.0, "berserk_potion": 49.0, "siegfried_token": 1.0, "frozen_rose": 1.0}
++
++# [MOD] MOD_POWER_RATE: how OFTEN a power drop appears, kept independent of the mix above. 1.0 = exactly as
++# shipped (the four chances sum to 0.165% per normal kill, before special_mult / drop / the fused-crowd
++# correction), 2.0 = twice as often. Applied per id inside mod_power_chance() so the "at least one of the four"
++# product stays exact.
++const MOD_POWER_RATE: = 1.0
++
++
++# [MOD] Probability that a kill drops SOME power (shipped per-id chances scaled by MOD_POWER_RATE, merged the
++# way World._drop_specials rolls them: 1 - product(1 - p), so 1 - product(1 - p*rate) is the same shape).
++static func mod_power_chance() -> float:
++	var none: = 1.0
++	for id in POWER_DROPS:
++		none *= 1.0 - clampf(float(POWER_DROPS[id].chance) * MOD_POWER_RATE, 0.0, 1.0)
++	return 1.0 - none
++
++
++# [MOD] Weighted id over POWER_DROPS by MOD_POWER_W. An id with no row (a power the devs add later) keeps
++# weight 1.0, so it still drops until it gets a row above.
++static func mod_power_pick() -> String:
++	var ids: Array = POWER_DROPS.keys()
++	var total: = 0.0
++	for id in ids:
++		total += float(MOD_POWER_W.get(id, 1.0))
++	var r: = randf() * total
++	for id in ids:
++		r -= float(MOD_POWER_W.get(id, 1.0))
++		if r <= 0.0:
++			return str(id)
++	return str(ids[0])
++
++
+ const SKILL_POWERS: = {
+ 
+ 	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 
 diff --git a/work/60_patches/effective_0.2.12/scripts/core/altars.gd b/work/60_patches/effective_0.2.12/scripts/core/altars.gd
 index 8012a26..99a0c91 100644
 --- a/work/60_patches/effective_0.2.12/scripts/core/altars.gd
@@ -116,7 +164,7 @@ index 8012a26..99a0c91 100644
  			pick = id
  			break
 diff --git a/work/60_patches/effective_0.2.12/scripts/core/enemy.gd b/work/60_patches/effective_0.2.12/scripts/core/enemy.gd
-index 50ac4d7..8e6955d 100644
+index 50ac4d7..837a95e 100644
 --- a/work/60_patches/effective_0.2.12/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.2.12/scripts/core/enemy.gd
 @@ -244,6 +244,15 @@ func _init() -> void :
@@ -128,7 +176,7 @@ index 50ac4d7..8e6955d 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v19 on 0.2.12 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,5,47.5,47.5] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0"
++const MOD_TAG: = "mod-v20 on 0.2.12 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,5,47.5,47.5] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -222,7 +270,7 @@ index 49b4cfa..14f203f 100644
  
  
 diff --git a/work/60_patches/effective_0.2.12/scripts/core/main.gd b/work/60_patches/effective_0.2.12/scripts/core/main.gd
-index ca67adc..24e5755 100644
+index ca67adc..edf992f 100644
 --- a/work/60_patches/effective_0.2.12/scripts/core/main.gd
 +++ b/work/60_patches/effective_0.2.12/scripts/core/main.gd
 @@ -268,6 +268,17 @@ func oath_mats() -> float:
@@ -298,6 +346,57 @@ index ca67adc..24e5755 100644
  	if not boss_card:
  		card_chance /= split
  
+@@ -14640,15 +14674,36 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
+ 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
+ 	if e.def.get("elite", false):
+ 		if randf() < GameData.POWER_ELITE_CHANCE:
+-			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.POWER_DROPS.keys().pick_random())
++			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
+ 	else:
+-		for id in GameData.POWER_DROPS:
+-			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult * drop):
+-				_drop_power(e.position + Vector3(0.6, 0, -0.4), id)
+-				break
++		# [MOD] The shipped form rolled the four POWER_DROPS chances independently and took the first hit.
++		# One roll over the merged probability is the same event (see GameData.mod_power_chance), and the id
++		# now comes from MOD_POWER_W instead of from the per-id "chance" weights.
++		if randf() < any.call(GameData.mod_power_chance() * special_mult * drop):
++			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
++
++
++# [MOD] measured power-drop mix -> user://mod_probe_power.txt. Counts what actually SPAWNED (a drop you walk
++# away from is still counted), every 16th power drop, so the play-test reads the real percentages off the
++# single choke point all three spawn sites share.
++static var mod_power_n: = {}
++static var mod_power_total: = 0
+ 
+ 
+ func _drop_power(at: Vector3, id: String) -> void :
++	if GameData.POWER_DROPS.has(id):
++		mod_power_total += 1
++		mod_power_n[id] = int(mod_power_n.get(id, 0)) + 1
++		if mod_power_total % 16 == 1:
++			var s: = "power_drops=%d  want=%s  " % [mod_power_total, str(GameData.MOD_POWER_W)]
++			for k in GameData.POWER_DROPS.keys():
++				var n: = int(mod_power_n.get(str(k), 0))
++				s += "%s=%d(%.1f%%)  " % [str(k), n, 100.0 * float(n) / maxf(1.0, float(mod_power_total))]
++			print("MODPROBE power: ", s)
++			var f: = FileAccess.open("user://mod_probe_power.txt", FileAccess.WRITE)
++			if f != null:
++				f.store_string(s + "\nat=" + Time.get_datetime_string_from_system() + "\n")
++				f.close()
+ 	_drop_item(at, "power", id, "item_" + id)
+ 
+ 
+@@ -14864,7 +14919,7 @@ func _break_prop(e: Enemy) -> void :
+ 	if randf() < float(loot.potion):
+ 		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
+ 	if randf() < float(loot.power):
+-		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())
++		_drop_power(map.random_point_around(e.position, 0.8), GameData.mod_power_pick())
+ 	elif randf() < float(loot.branch):
+ 		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
+ 
 diff --git a/work/60_patches/effective_0.2.12/scripts/core/morroc_event.gd b/work/60_patches/effective_0.2.12/scripts/core/morroc_event.gd
 index e87ab33..37f50eb 100644
 --- a/work/60_patches/effective_0.2.12/scripts/core/morroc_event.gd
@@ -321,7 +420,7 @@ index e87ab33..37f50eb 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.2.12/scripts/core/player.gd b/work/60_patches/effective_0.2.12/scripts/core/player.gd
-index e8f5a5c..a1262c9 100644
+index e8f5a5c..9026117 100644
 --- a/work/60_patches/effective_0.2.12/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.2.12/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -361,7 +460,7 @@ index e8f5a5c..a1262c9 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v19 on 0.2.12 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,5,47.5,47.5] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0"
++const MOD_TAG: = "mod-v20 on 0.2.12 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,5,47.5,47.5] xp=1.5 crumb=2.5 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0"
 +
  
  signal leveled_up

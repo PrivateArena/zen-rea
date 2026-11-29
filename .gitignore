@@ -61,7 +61,7 @@ gdre_export.log
 !/work/60_patches/effective_0.2.7/
 !/work/60_patches/effective_0.2.12/
 
-# The odds/cadence/card probes under work/logs/ are hand-written tools (they regenerate the numbers quoted
+# The odds/cadence/card/power probes under work/logs/ are hand-written tools (they regenerate the numbers quoted
 # in SWORD_WINGS_FARM_GUIDE.md / PATCH_SYSTEM.md), so they are tracked; their extracted const files
 # (altars_data.gd, consts.gd) and their .txt output stay evidence, i.e. untracked.
 # The layer manifest + pack hashes ARE tracked: they are the identity of a build (the updater deletes the
@@ -78,6 +78,8 @@ gdre_export.log
 /work/logs/mvp_cards/*
 !/work/logs/choice_odds_v19/
 /work/logs/choice_odds_v19/*
+!/work/logs/power_mix/
+/work/logs/power_mix/*
 !/work/logs/*/sim.gd
 !/work/logs/*/mk_probe.py
 !/work/logs/*/project.godot

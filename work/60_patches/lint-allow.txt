@@ -56,3 +56,13 @@ const MOD_TAG: = "mod-v14 on 0.2.7 caps: clock=3.0 tower_floor=90 trap_pct=0.10 
 	w[0] -= shift
 	for i in range(1, w.size()):
 		w[i] += shift * w[i] / 30.0
+# SUPERSEDED mod-v20 (World._drop_specials / _break_prop, core/main.gd): the shipped power-drop sites. The
+# four independent per-id rolls became one roll over GameData.mod_power_chance() (same event), and the two
+# `POWER_DROPS.keys().pick_random()` calls became GameData.mod_power_pick() so elites and props obey
+# MOD_POWER_W too. The old `for id` loop body is what these rows are.
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.POWER_DROPS.keys().pick_random())
+		for id in GameData.POWER_DROPS:
+			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult * drop):
+				_drop_power(e.position + Vector3(0.6, 0, -0.4), id)
+				break
+		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())
