@@ -25,7 +25,7 @@ const MOD_CHOICE_W: = [52.0, 27.0, 15.0, 6.0]
 # 41.7), so the same luck that used to max out the vanilla shift now completes the whole ramp; past it
 # the profile is fixed. eff_stat 42 == a real LUK of 74 (MAX_STAT 10, then OVERSTAT_EFF 0.5).
 const MOD_CHOICE_LUK_MAX: = 42.0
-const MOD_CHOICE_W_MAX: = [0.01, 5.0, 47.495, 47.495]
+const MOD_CHOICE_W_MAX: = [0.01, 20.0, 47.495, 32.495]
 static var mod_choice_n: = [0, 0, 0, 0]
 static var mod_choice_rolls: = 0
 # [MOD] Flat run-XP multiplier. Every point of run XP enters through add_xp below (kill gems, co-op
