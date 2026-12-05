@@ -10171,6 +10171,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
 
 
 
+# [MOD] Sword Wings: free swap + feather transfer + sellable (mod-v22). See PATCH_SYSTEM.md §28.
+# MOD_WINGS_FREE      - any class can wear any pair (kills the `cls` lock in can_wear/loadout/Kafra grey-out)
+# MOD_WINGS_TRANSFER  - the feather level belongs to the CLASS: assigning a pair moves that class's whole
+#                       +N onto it and leaves the old pair at +0 (unclaimed, so it can be given away or sold)
+# MOD_WINGS_SELL      - wings can be sold from the Kafra warehouse (single pair + «Vender las N» bulk)
+# MOD_WINGS_REAWARD   - a class that owns no pair can win them again at the next Naght Sieger (safety net:
+#                       the shipped award is once per class FOREVER, so selling the last pair was permanent)
+const MOD_WINGS_FREE: = true
+const MOD_WINGS_TRANSFER: = true
+const MOD_WINGS_SELL: = true
+const MOD_WINGS_REAWARD: = true
+
+
 const WING_REFINE_MAX: = 10
 const WING_LEVELS: = [
 	"Tus atributos rinden completos hasta 12", 

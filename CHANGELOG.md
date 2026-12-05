@@ -10,6 +10,20 @@ Never delete an entry; append above.
 
 ---
 
+**2026-12-06** — **mod v22: Sword Wings unbound, feathers follow the class, wings sellable (built `6d29644d70a31438…`,
+NOT installed)** — the player's complaint: 0.3.0 bound each `sword_wings` pair to the class that cleared the Tower,
+locked the pair to that class, kept the Valkyrie feather level with it, and the one-shot `_bind_wings()` migration
+(`save.gd:473`) handed the loose pairs to the highest-Rebirth classes on the first load — Thief and Summoner ended
+up on weak wings. Four knobs in `game_data.gd` (`MOD_WINGS_FREE` / `_TRANSFER` / `_SELL` / `_REAWARD`): any class
+can wear any pair (`Save.wings_of_class` is the single choke point, `save.gd:513`), the class keeps its `+N` when
+the pair changes (`Save.wings_give()`, hooked into `set_loadout_slot` and into the Valkyrie purify path), wings
+sell from the Kafra (both shipped blocks lifted; a pair someone still wears and the run-end grid stay protected),
+and a class that owns no pair can win one again at the next Naght Sieger. Three shipped lines rewritten (all in
+`lint-allow.txt`), everything else insertion; `wings_test/run.sh` extracts the live wings block out of `save.gd`
+and runs 30 headless assertions on the transfer accounting — it also closes a shipped hole: `refine_wings()` paid
+from `wing_feathers("")` = the global feather sum for any untagged pair. Analysis: **§28**; player rules and the
+save-repair steps: `SWORD_WINGS_FARM_GUIDE.md` §13.
+
 **2026-12-05** — **Official update 0.2.12 -> 0.3.0 handled; mod re-applied as v21 (built `a77cf1472c01f7ef…`,
 NOT installed pending the play-test)** — the patch pack is **187 MiB / 3 194 members / 152 `.gdc`**: a patch is no
 longer a thin hotfix on top of the bridge, it now re-ships *more* scripts than the bridge (142). Full write-up

@@ -469,3 +469,42 @@ round-trip shows every new line in the built bytecode (`tower_run: every source 
 only the known `MOD_EMP_PRIZES` re-wrap). Three `lint-allow.txt` rows added: the two shipped lines rewritten in
 `tower_run.gd` (the event `elif` and the `_sign_kind` assignment) and the superseded `MOD_TAG` v14 string.
 Install only after a play-test: `./build.sh --install` (or `./update.sh --skip-sync --install`).
+
+## 13. mod v22 — the wings are gear now, not class trophies (2026-12-06)
+
+§1's `tier slots` bug and §11.1's once-per-class grant stay exactly as written; what changed is that the mod
+switched the class lock off. Full analysis in `PATCH_SYSTEM.md` §28. Player-visible rules:
+
+1. **Any class can wear any pair.** The `slots` count (the `+30 %` / `+60 %` / `+90 %` multiplier of §1) and the
+   Hel awakening ride on the **item**, so the strongest pair in the warehouse belongs to whoever equips it.
+2. **The `+N` Valkyrie level belongs to the class.** The moment you drop a different pair into a class's wings
+   slot in the Almacén Kafra → *Equipo inicial*, that class's whole feather level moves onto the new pair and the
+   pair it came from drops back to `+0`. Feathers are never duplicated and never lost: a class can only ever power
+   its wings with one feather per Rebirth it has (§13.4).
+3. **Purifying at the Valkyria claims the pair you picked.** If the selected pair belongs to nobody, clicking
+   *Purificar* assigns it to the class you are talking to and pays with that class's feathers.
+4. **Rebirth is the real cap.** A Rebirth IV thief can put at most +4 on a pair, no matter whether the pair it
+   swapped in came out of a Rebirth X warrior's slot. Move wings between classes freely; do not expect to import
+   another class's levels.
+5. **Wings are sellable** — in the Kafra, Ctrl + click (or *Modo vender*) on the pair. Two guards stay: a pair a
+   class still wears refuses ("quítaselas del equipo inicial antes de venderlas"), and the run-end "inventory full,
+   sell something" grid still never lists wings. A `+10` pair is auto-`lock`ed by the shipped
+   `_lock_refined()` migration: right-click it → *Desbloquear*, then sell.
+6. **A class that owns nothing can win wings again.** The shipped grant is once per class forever, so a sold or
+   handed-over pair used to be gone for good; now the next Naght Sieger (every 100th floor) hands out a fresh
+   `+30 %` pair to any class that has none. This does not re-open a class that already owns one.
+
+### 13.1 Fixing a save the 0.3.0 migration mis-assigned
+
+The "randomly assigned" event was one-shot (`_bind_wings`, `save.gd:473`), so nothing will re-shuffle it now:
+
+1. Kafra → *Equipo inicial* → pick the thief: drag the good pair into the wings slot. The `+N` moves with it.
+2. Same for the summoner.
+3. The retired pairs now read `+0 · Sin equipar` → sell them in the warehouse (§13.5), or keep one as the spare
+   a future class can be given.
+4. If a class is left with no pair at all, clear the next 100 floors with it (§13.6).
+
+Knobs: `MOD_WINGS_FREE` / `MOD_WINGS_TRANSFER` / `MOD_WINGS_SELL` / `MOD_WINGS_REAWARD` in
+`autoload/game_data.gd` above `WING_REFINE_MAX`; set any to `false` and that shipped rule comes back verbatim.
+Not changed on purpose: `sword_wings` is still `"bound": true`, so wings still cannot go into a **trade** window
+(`trade.gd:303`) — selling to the game is not trading with a player; say the word if you want that too.

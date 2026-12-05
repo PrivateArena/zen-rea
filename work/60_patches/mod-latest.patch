@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.0/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.0/scripts/autoload/game_data.gd
-index 54ba21c..5742df6 100644
+index 54ba21c..59e8ef6 100644
 --- a/work/60_patches/effective_0.3.0/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.0/scripts/autoload/game_data.gd
 @@ -2251,9 +2251,17 @@ const COSMETIC_RARITY: = {
@@ -45,7 +45,27 @@ index 54ba21c..5742df6 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -11913,6 +11931,27 @@ const ALTARS: = {
+@@ -10153,6 +10171,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
+ 
+ 
+ 
++# [MOD] Sword Wings: free swap + feather transfer + sellable (mod-v22). See PATCH_SYSTEM.md §28.
++# MOD_WINGS_FREE      - any class can wear any pair (kills the `cls` lock in can_wear/loadout/Kafra grey-out)
++# MOD_WINGS_TRANSFER  - the feather level belongs to the CLASS: assigning a pair moves that class's whole
++#                       +N onto it and leaves the old pair at +0 (unclaimed, so it can be given away or sold)
++# MOD_WINGS_SELL      - wings can be sold from the Kafra warehouse (single pair + «Vender las N» bulk)
++# MOD_WINGS_REAWARD   - a class that owns no pair can win them again at the next Naght Sieger (safety net:
++#                       the shipped award is once per class FOREVER, so selling the last pair was permanent)
++const MOD_WINGS_FREE: = true
++const MOD_WINGS_TRANSFER: = true
++const MOD_WINGS_SELL: = true
++const MOD_WINGS_REAWARD: = true
++
++
+ const WING_REFINE_MAX: = 10
+ const WING_LEVELS: = [
+ 	"Tus atributos rinden completos hasta 12", 
+@@ -11913,6 +11944,27 @@ const ALTARS: = {
  
  
  
@@ -73,7 +93,7 @@ index 54ba21c..5742df6 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -13389,8 +13428,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -13389,8 +13441,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -98,7 +118,7 @@ index 54ba21c..5742df6 100644
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -13423,6 +13476,47 @@ const POWER_DROPS: = {
+@@ -13423,6 +13489,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -146,8 +166,107 @@ index 54ba21c..5742df6 100644
  const SKILL_POWERS: = {
  
  	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 
+diff --git a/work/60_patches/effective_0.3.0/scripts/autoload/save.gd b/work/60_patches/effective_0.3.0/scripts/autoload/save.gd
+index 5548ec8..8a1d811 100644
+--- a/work/60_patches/effective_0.3.0/scripts/autoload/save.gd
++++ b/work/60_patches/effective_0.3.0/scripts/autoload/save.gd
+@@ -511,10 +511,69 @@ func _bind_wings() -> void :
+ 
+ 
+ static func wings_of_class(it: Dictionary, class_id: String) -> bool:
++	if GameData.MOD_WINGS_FREE:
++		return true
+ 	var cls: = str(it.get("cls", ""))
+ 	return cls == "" or cls == class_id
+ 
+ 
++# [MOD] The class whose Rebirth feathers this pair drains: its `cls`, or, for a pair nobody claimed, the
++# class that has it in its Equipo inicial. "" = loose pair in a box, no pool to pay with.
++func wings_pool(it: Dictionary) -> String:
++	var cls: = str(it.get("cls", ""))
++	if GameData.CLASSES.has(cls):
++		return cls
++	return wings_worn_by(str(it.get("uid", "")))
++
++
++
++# The class that wears this stored pair in its Equipo inicial, "" when nobody does.
++func wings_worn_by(uid: String) -> String:
++	if uid == "":
++		return ""
++	for cid in loadouts():
++		if str((loadouts()[cid] as Dictionary).get("wings", "")) == uid:
++			return str(cid)
++	return ""
++
++
++
++# The feather level `class_id` has bought with its own Rebirths (it sits on whichever pair it claims).
++func wings_level(class_id: String) -> int:
++	var lv: = 0
++	for it in storage():
++		if str(it.get("id", "")) == GameData.TOWER_WINGS and str(it.get("cls", "")) == class_id:
++			lv = maxi(lv, int(it.get("refine", 0)))
++	return lv
++
++
++
++func wings_owned_by(class_id: String) -> bool:
++	for it in storage():
++		if str(it.get("id", "")) == GameData.TOWER_WINGS and wings_pool(it) == class_id:
++			return true
++	return false
++
++
++
++# [MOD] Put `uid` on `class_id` and carry the class's whole feather level onto it. The pair it came from
++# goes back to +0 and loses its claim, so `wing_feathers(class_id)` (earned - spent) is unchanged: no
++# feather is created or destroyed, it only moves to the wings the class actually wears.
++func wings_give(class_id: String, uid: String) -> void :
++	var it: = storage_item(uid)
++	if it.is_empty() or str(it.get("id", "")) != GameData.TOWER_WINGS:
++		return
++	var lv: = mini(wings_level(class_id), wing_feathers_earned(class_id))
++	for o in storage():
++		if str(o.get("id", "")) != GameData.TOWER_WINGS or str(o.get("cls", "")) != class_id or str(o.get("uid", "")) == uid:
++			continue
++		o["refine"] = 0
++		o.erase("cls")
++	it["refine"] = lv
++	it["cls"] = class_id
++	mark_dirty()
++
++
+ 
+ 
+ 
+@@ -1369,6 +1428,14 @@ func wing_feathers_earned(class_id: String) -> int:
+ 
+ func refine_wings(uid: String) -> bool:
+ 	var it: = storage_item(uid)
++	# [MOD] a claimed pair pays with its own class's feathers; an unclaimed one pays with the wearer's, and a
++	# pair nobody wears has no pool - the shipped check would have asked wing_feathers("") = the GLOBAL sum.
++	if GameData.MOD_WINGS_TRANSFER and not it.is_empty() and str(it.get("id", "")) == GameData.TOWER_WINGS:
++		var pool: = wings_pool(it)
++		if pool == "":
++			return false
++		if pool != str(it.get("cls", "")):
++			it["cls"] = pool
+ 	if it.is_empty() or str(it.get("id", "")) != GameData.TOWER_WINGS or wing_feathers(str(it.get("cls", ""))) <= 0:
+ 		return false
+ 	if int(it.get("refine", 0)) >= GameData.WING_REFINE_MAX:
+@@ -2983,6 +3050,9 @@ func loadout_cap() -> int:
+ 
+ 
+ func set_loadout_slot(class_id: String, slot: String, uid: String) -> void :
++	# [MOD] swapping the wings slot moves the class's feather level to the new pair (save.gd:wings_give)
++	if GameData.MOD_WINGS_TRANSFER and slot == "wings" and uid != "":
++		wings_give(class_id, uid)
+ 
+ 	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
+ 		return
 diff --git a/work/60_patches/effective_0.3.0/scripts/core/enemy.gd b/work/60_patches/effective_0.3.0/scripts/core/enemy.gd
-index f9f5ce0..2ccd245 100644
+index f9f5ce0..a942d5d 100644
 --- a/work/60_patches/effective_0.3.0/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.0/scripts/core/enemy.gd
 @@ -264,6 +264,15 @@ func _init() -> void :
@@ -159,7 +278,7 @@ index f9f5ce0..2ccd245 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v21 on 0.3.0 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0"
++const MOD_TAG: = "mod-v22 on 0.3.0 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -254,7 +373,7 @@ index 49b4cfa..14f203f 100644
  
  
 diff --git a/work/60_patches/effective_0.3.0/scripts/core/main.gd b/work/60_patches/effective_0.3.0/scripts/core/main.gd
-index 7a178f7..2b3069c 100644
+index 7a178f7..4a5af53 100644
 --- a/work/60_patches/effective_0.3.0/scripts/core/main.gd
 +++ b/work/60_patches/effective_0.3.0/scripts/core/main.gd
 @@ -287,6 +287,17 @@ func drop_rate(h: Player) -> float:
@@ -330,7 +449,18 @@ index 7a178f7..2b3069c 100644
  	if not boss_card:
  		card_chance /= split
  
-@@ -17053,15 +17087,36 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
+@@ -15204,6 +15238,10 @@ func _found_unique(id: String) -> Dictionary:
+ 
+ 
+ func _wings_due(h: Player) -> bool:
++	# [MOD] the shipped grant is once per class FOREVER; with sellable wings a class that no longer owns a
++	# pair must be able to win one back from the next Naght Sieger
++	if GameData.MOD_WINGS_REAWARD and h == player and not Save.wings_owned_by(h.class_id):
++		return true
+ 	return not (Save.tower_wings() if h == player else h.profile.get("tower_wings", []) as Array).has(h.class_id)
+ 
+ 
+@@ -17053,15 +17091,36 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
  		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
  	if e.def.get("elite", false):
  		if randf() < GameData.POWER_ELITE_CHANCE:
@@ -372,7 +502,7 @@ index 7a178f7..2b3069c 100644
  	_drop_item(at, "power", id, "item_" + id)
  
  
-@@ -17281,7 +17336,7 @@ func _break_prop(e: Enemy) -> void :
+@@ -17281,7 +17340,7 @@ func _break_prop(e: Enemy) -> void :
  	if randf() < float(loot.potion):
  		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
  	if randf() < float(loot.power):
@@ -404,7 +534,7 @@ index ec55148..fb735b0 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.3.0/scripts/core/player.gd b/work/60_patches/effective_0.3.0/scripts/core/player.gd
-index 4406ef9..a8c73d9 100644
+index 4406ef9..5e5852d 100644
 --- a/work/60_patches/effective_0.3.0/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.0/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -444,7 +574,7 @@ index 4406ef9..a8c73d9 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v21 on 0.3.0 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0"
++const MOD_TAG: = "mod-v22 on 0.3.0 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward"
 +
  
  signal leveled_up
@@ -1017,3 +1147,75 @@ index ddc02ac..0a8aca4 100644
  	var dir: = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
  	var length: = 20.0
  	var width: = 2.2
+diff --git a/work/60_patches/effective_0.3.0/scripts/ui/menus.gd b/work/60_patches/effective_0.3.0/scripts/ui/menus.gd
+index 2a46b57..e3cf421 100644
+--- a/work/60_patches/effective_0.3.0/scripts/ui/menus.gd
++++ b/work/60_patches/effective_0.3.0/scripts/ui/menus.gd
+@@ -21964,7 +21964,7 @@ func show_valkyrie_wings() -> void :
+ 			left.add_child(won_l)
+ 
+ 
+-		var bound_l: = UiKit.label(tr("Solo esa clase las lleva, y se purifican con las plumas de su propio Rebirth (+1 por Rebirth, hasta Rebirth X)."), 11, Color(0.42, 0.3, 0.7))
++		var bound_l: = UiKit.label(tr("Cualquier clase puede llevarlas: al cambiar de alas, las plumas de su Rebirth se van con ellas.") if GameData.MOD_WINGS_FREE else tr("Solo esa clase las lleva, y se purifican con las plumas de su propio Rebirth (+1 por Rebirth, hasta Rebirth X)."), 11, Color(0.42, 0.3, 0.7))
+ 		bound_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ 		bound_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ 		bound_l.custom_minimum_size.x = 250
+@@ -22073,6 +22073,9 @@ func show_valkyrie_wings() -> void :
+ 	var purify: = func(n: int):
+ 		var done: = 0
+ 		for i in n:
++			# [MOD] an unclaimed pair has no feather pool: purifying it as this class claims it for this class
++			if Save.wings_pool(Save.storage_item(uid_now)) == "":
++				Save.wings_give(class_id, uid_now)
+ 			if Save.refine_wings(uid_now):
+ 				done += 1
+ 		if done == 0:
+@@ -27576,6 +27579,16 @@ func _keep_cost(it: Dictionary) -> int:
+ 
+ 
+ 
++# [MOD] a pair that another class already wears - «Auto» must not rip it off that class
++static func _wings_worn_by_other(class_id: String, uid: String) -> bool:
++	if uid == "":
++		return false
++	for cid in Save.loadouts():
++		if cid != class_id and str((Save.loadouts()[cid] as Dictionary).get("wings", "")) == uid:
++			return true
++	return false
++
++
+ static func _class_can_use(class_id: String, it: Dictionary) -> bool:
+ 	var d: = Equipment.item_def(it)
+ 
+@@ -27608,6 +27621,7 @@ func _loadout_auto_plan(class_id: String, take_others: bool, no_shield: = false)
+ 	var cur_weapon: = str(Save.loadout(class_id).get("weapon", ""))
+ 	var pool: = Save.storage().filter( func(it): return not (it as Dictionary).is_empty() and _class_can_use(class_id, it)\
+ 	and not (no_shield and Equipment.item_type(it) == "shield")\
++	and not (Equipment.item_def(it).get("wings", false) and _wings_worn_by_other(class_id, str(it.get("uid", ""))))\
+ 	and not (class_id == "thief" and GameData.weapon_kind(str(it.get("id", ""))) == "bow" and str(it.uid) != cur_weapon))
+ 	pool.sort_custom( func(a, b): return Equipment.score(a) > Equipment.score(b))
+ 	var lo: = {}
+@@ -28582,7 +28596,7 @@ func _store_twins(it: Dictionary) -> Array:
+ 			used[str(los[cid][k])] = true
+ 	var id: = str(it.get("id", ""))
+ 	var out: = []
+-	if id == GameData.TOWER_WINGS or Equipment.item_def(it).get("fixed", false):
++	if (id == GameData.TOWER_WINGS and not GameData.MOD_WINGS_SELL) or Equipment.item_def(it).get("fixed", false):
+ 		return out
+ 	for o in Save.storage():
+ 		if str(o.get("id", "")) != id or used.has(str(o.get("uid", ""))) or Equipment.is_locked(o):
+@@ -28624,9 +28638,13 @@ func _storage_sell(class_id: String, uid: String) -> void :
+ 		return
+ 
+ 
+-	if str(it.get("id", "")) == GameData.TOWER_WINGS:
++	if str(it.get("id", "")) == GameData.TOWER_WINGS and not GameData.MOD_WINGS_SELL:
+ 		show_loadout(class_id, tr("Las %s no se pueden vender: cada clase las gana una sola vez.") % Equipment.item_name(it), false)
+ 		return
++	# [MOD] the one selling guard that stays: a pair some class still wears is not junk - unequip it first
++	if GameData.MOD_WINGS_SELL and Save.wings_worn_by(uid) != "":
++		show_loadout(class_id, tr("Las lleva %s: quítaselas del equipo inicial antes de venderlas.") % tr(str(GameData.CLASSES.get(Save.wings_worn_by(uid), {}).get("name", ""))), false)
++		return
+ 	if Equipment.item_def(it).get("fixed", false):
+ 		show_loadout(class_id, tr("Tus Puños no se venden: son el arma del Taekwon."), false)
+ 		return

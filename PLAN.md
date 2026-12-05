@@ -3,13 +3,14 @@
 The ordered todo list. Completed steps do not belong here — they go to `CHANGELOG.md` (dated entry) and, if they
 taught something, to `work/60_patches/PATCH_SYSTEM.md` as a new §. Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v21 on 0.3.0 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v22 on 0.3.0 *(human — `./play.sh`, no args after `--`)*
 
-Built (`work/60_patches/out/patch_0.3.0.pck`, sha `a77cf1472c01f7ef…`), **not installed** — the live layer is the
-official `0.3.0` right now, so the game plays stock. v21 is the port of v20 onto 0.3.0 and it therefore carries
-**four releases of untested change**: v18 (Morroc), v19 (rarity ramp, then hand-retuned), v20 (power-drop mix) and
-the port itself. Read the probes after one run (`./play.sh --probe`), then
-`./update.sh --skip-sync --install` or `./build.sh --deep --install`:
+Built (`work/60_patches/out/patch_0.3.0.pck`, sha `6d29644d70a31438…`), **not installed** — the live layer is the
+official `0.3.0` right now, so the game plays stock. v22 = v21 + the Sword Wings rework (§28), and v21 is the port
+of v20 onto 0.3.0, so this one build carries **five releases of untested change**: v18 (Morroc), v19 (rarity ramp,
+then hand-retuned), v20 (power-drop mix), the 0.3.0 port and v22 (wings). Read the probes after one run
+(`./play.sh --probe`), then `./build.sh --deep --install`. The wings half has **no probe** — check it in the UI
+(Kafra *Equipo inicial*, the Valkyria screen, the warehouse sell) and re-run `wings_test/run.sh` after any edit.
 
 | Check | Expected | Retune at |
 | --- | --- | --- |
@@ -20,6 +21,8 @@ the port itself. Read the probes after one run (`./play.sh --probe`), then
 | **MVP cards** (§23) | `mod_probe_cards.txt` counts real pickups: expected ~17/run at `2.4` (was ~7); note the 0.3.0 side effect — during a featured/horde window the roll saturates at 1.0 (§27.1c) | `MOD_MVP_CARD_MULT` (`game_data.gd:13436`) |
 | **altar mix** (§27.3) | useful altars 86 % of spawns (Emperium ≈1 in 5); new gods `freyr`/`ullr` appear at their shipped weight on purpose; `eir`/`skadi`/`vidarr` need Temple tier 3/3/5 | `MOD_ALTAR_W` (`game_data.gd:11950`) — read inside `Temple.weight()` since 0.3.0 |
 | **Star Crumb** | at `MOD_CRUMB_MULT 1.25` (hand-retuned down from 2.5) crumbs should be ≈+25 % over shipped, incl. the Golden Poring source | `main.gd:298` |
+| **Sword Wings (§28, guide §13)** | Thief can equip the `slots 3` / awakened pair of another class; assigning it in the Kafra moves the class's whole `+N` onto it and leaves the old pair `+0 · Sin equipar`; `Plumas de Valkyria` count does not change across the swap; the retired pair sells in the warehouse (a `+10` one needs right-click *Desbloquear* first); the wings hint text under the ladder reads "Cualquier clase puede llevarlas…" | `MOD_WINGS_FREE/_TRANSFER/_SELL/_REAWARD` in `game_data.gd` above `WING_REFINE_MAX` |
+| side effect to watch | the shipped `wings_of_class()` is also what gated the **wings slot**: every class now shows a wings slot as soon as one pair exists anywhere, and «Auto» in the Equipo inicial skips pairs another class wears (it will not steal) | guide §13.1 |
 | caps still holding | `mod_probe_enemy.txt` clock cap, `mod_probe_traps.txt`, `mod_probe_player.txt` mechanics cap ≤ 15 % max HP | §9/§12 tables in `PATCH_SYSTEM.md` |
 | untouched by design | the 0.3.0 additions: Temple (donate/tier/prayer/constancy pity), boss rush, horde arcade (incl. its `_mvp_card()` reward), Einherjar hall, druid, sniper, metronome, `pacts2`, town/chat/`build_manager` UI, and the older `rebel`/`thief_arts`/`job_board`/`kafra_walk`/`build_card`, world bosses, combos | — |
 

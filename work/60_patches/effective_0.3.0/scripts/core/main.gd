@@ -15238,6 +15238,10 @@ func _found_unique(id: String) -> Dictionary:
 
 
 func _wings_due(h: Player) -> bool:
+	# [MOD] the shipped grant is once per class FOREVER; with sellable wings a class that no longer owns a
+	# pair must be able to win one back from the next Naght Sieger
+	if GameData.MOD_WINGS_REAWARD and h == player and not Save.wings_owned_by(h.class_id):
+		return true
 	return not (Save.tower_wings() if h == player else h.profile.get("tower_wings", []) as Array).has(h.class_id)
 
 
