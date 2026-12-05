@@ -8,6 +8,8 @@
 /*
 !/.gitignore
 !/AGENTS.md
+!/CHANGELOG.md
+!/PLAN.md
 !/ARCHITECTURE_PLAN_portable-rea-re-env.md
 !/gemini_rea_conv.json_2026-11-17.md
 !/play.sh

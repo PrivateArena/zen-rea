@@ -1243,3 +1243,107 @@ their functions; `build.sh --deep`: 13 files, `main: every source line present i
 `game_data:` only the known v13 gacha re-wrap line to inspect, shadow audit clean. New format string
 (`"   %-13s %9.5f%%…"`) exercised headless before shipping (§11 lesson); `work/logs/power_mix/` is committed
 (the tool — regenerate the numbers with the command in its README). v20 = v19 + this, so the pending v19 play-test covers all three.
+
+---
+
+## 27. Update 0.2.12 -> 0.3.0 (2026-12-05): the patch pack grew fat, the altars moved into a Temple
+
+**The layer.** `state.json` = base `0.1.273` / bridge `0.2.11` (unchanged, same 228 MB, same sha
+`20821a7255f19078…`) / patch `0.3.0`. What is new is the *shape* of the patch pack:
+
+| | `patch_0.2.12.pck` | `patch_0.3.0.pck` |
+| --- | --- | --- |
+| size | 174 KB | **196 597 496 B (187 MiB)** |
+| members | 1 | 3 194 (`1116 .ctex`, `1309 .import`, `341 .json`, `171 .sample`, `19 .scn`, `17 .gat`) |
+| `.gdc` | 0 | **152** (the bridge ships 142 — the patch now re-ships *more* scripts than the bridge) |
+| format | `GDPC` v4, `pack_flags=2` | identical, plaintext, sha256 `46a83085fdac4135…` |
+
+So "patch pack = small hotfix, bridge = the scripts" (§21) is **no longer a safe assumption**: a patch is now a
+content drop *and* a script layer. The pipeline needed no change for it — `kind=patch` always goes to `orig/`
+regardless of `KEEP_MAX`, only the *bridge* is hash-recorded — but `layer_src_dir`/`layer_raw_dir` disambiguation
+and the mount-order assembly are what made it correct: `effective_0.3.0` = `25_scripts` <- `scripts_full_0.2.11`
+<- `scripts_full_0.3.0` = **225 `.gd`** (was 180). Ingest: 152/152 decompiled, 0 failures, rev 101, tag
+`v0.3.0-decompiled`; members seen by the game 9 965 -> 13 010 (+3 045, nothing removed).
+
+**Dev churn where our knobs live** (`layer_diff`): `main.gd` 5 370 lines, `game_data.gd` 4 331, `player.gd` 2 750,
+`altars.gd` 242, `equipment.gd` 188, `morroc_event.gd` 168, `tower_run.gd` 152, `enemy.gd` 104, `hell_late.gd` 78,
+`potential.gd` 34, `tower_events.gd` 7; `karma.gd` and `tower_traps.gd` untouched. 45 new scripts (Temple,
+boss_rush, horde_arcade, einherjar, druid, sniper, metronome, temple/town/chat UI, and ~20 `*_test.gd`).
+**Every const the mod reads has the same value in both layers** — the three conflicts were *structure*, not numbers.
+
+### 27.1 The three conflicts
+
+1. **`game_data.gd` hunk 5 (pure insertion, false alarm).** The hunk's trailing context line was
+   `const CARD_LUK_BONUS: = 0.02`; the dev changed that value to `0.008`, so the context no longer matched and
+   `patch --merge` bracketed an empty region. Resolution: keep our `MOD_MVP_CARD_MULT` + `MOD_MORROC_SPAWN`
+   block, delete the stale `0.02` context line, leave the dev's `0.008` as the only row.
+2. **`altars.gd` hunk 1 — the mechanism moved, not the line.** The dev deleted the inline weighted roll from
+   `spawn()` entirely. Altar selection is now `Temple.draw(_tier, _prayers, _drawn, skip, build_fit())` in the
+   new `core/temple.gd`, and `patch` re-flowed our two lines into the *new* function `build_fit()` because the
+   tail context (`var total: = 0.0` …) still matched there — a wrong place that would have double-declared
+   `total` and influenced nothing. `audit 2` flagged exactly this (`MOVED … (was spawn())`).
+   The new pipeline (all in `Temple`): `gods(t)` = the `ALTARS` without `npc`/`karma` and with the new
+   `temple:` tier gate, `weight()` = **`w` × `fit` (0.45–1.9 by build) × `ALTAR_REPEAT_K`^n × `ALTAR_LAST_K` ×
+   prayer (`TEMPLE_PREFER/FAVOR/DEFY_W`)**, `draw()` = the same prefix-sum roll plus a `TEMPLE_PITY` 4-draw pity
+   once `TEMPLE_CONSTANCY` (tier 2) is reached. **Re-pointed the knob at `weight()`'s base `w`** — one line, and
+   `draw()` reads it twice (total + countdown), so the override is exact. `lint-allow.txt`: the two
+   `spawn()` rows are now `SUPERSEDED`, one row added for `temple.gd`.
+3. **`hell_late.gd` `shadow_down()` — the dev centralised the drop term.** Our hunk's
+   `var drop: = 1.0 + p.effects.drop_find` became `var drop: = world.drop_rate(p)`, which is
+   `(1 + drop_find + ein_drop) × featured_mult() × horde_loot_k()` (`main.gd:283`). Kept the dev's line and left
+   `drop *= MOD_MVP_CARD_MULT` after it, so the knob is one multiply on a bigger number. Side effect worth
+   knowing: a **featured double-drop event or a horde run now also multiplies the MVP-card roll** (it did not in
+   0.2.12), so during those windows the 0.684 becomes ≥0.9 and saturates at 1.0.
+
+### 27.2 Verified: the shipped logic our knobs ride is still the shipped logic
+
+`World._kill` keeps the order the v17 note describes (`main.gd:15026` base chance → `:15035` the boss/MVP
+overwrite → `:15052` the hell stage-pool swap → `:15060` **our `is_mvp_card(card)` gate** → roll); the pool-swap
+condition only gained `not morroc.is_boss(e)`. Both star-crumb sites, both Morroc read sites
+(`morroc_event.gd:251/297`), all three power-drop sites (`_drop_specials` + `_break_prop` via
+`GameData.mod_power_pick()/mod_power_chance()`), the karma 75/25 (`karma.gd:167`) and the `_roll_rarity` blend are
+in place. `audit 2` on the resolved tree: **61 sites in the same function as in `effective_0.2.12`, 4 "moved"**,
+and all four are one rename — `Player.take_damage` → `_take_damage`.
+
+**New content deliberately NOT touched:** `core/horde_arcade.gd:_mvp_card()` awards a *already-owned* MVP card as
+an arcade treasure (`A.treasure_mvp`) — a mode reward, not a kill roll, exactly like the boss-rush and temple
+rewards; the Temple itself (donate materials → tiers → prayers), `boss_rush`, `einherjar`, `druid`, `sniper`,
+`metronome`, `pacts2`, `odin_eyes`, `rule_stats`, `native`, `town_edit`, `chat_room`, `build_manager`,
+`pot_transfer_panel`.
+
+### 27.3 Altar odds under the new Temple (numbers moved, direction did not)
+
+Tier-0 pool is now **10 ids** — `freyr` and `ullr` joined ungated, `eir`/`skadi` need temple tier 3 and `vidarr`
+tier 5 (`TEMPLE_UNLOCKS`). They were left at their shipped `w = 1.0`, i.e. between our boosted 6.0 and our
+suppressed 0.8, so that new content can appear during the play-test. `Temple.draw()` with the real consts,
+200 k-equivalent analytic shares:
+
+| pool | useful (odin/thor/loki/ygg/emperium) | weak (freyja/niflheim/valkyrie) | new (freyr/ullr) |
+| --- | --- | --- | --- |
+| shipped weights, fit = 1 | 46.2 % | — | 6.4 % |
+| **MOD_ALTAR_W, fit = 1** | **86.0 %** | 7.6 % | 6.4 % |
+| **MOD_ALTAR_W, best case fit** (boosted 1.9, rest 0.45) | **96.3 %** | 2.0 % | 1.7 % |
+
+(v11 measured 96.8 % for the same knob — the drop is the two new gods taking 6.4 %, not a lost knob.) Emperium
+alone: 19.1 % of altar spawns (was 20.4 % with an 8-id pool); its `w = 6.0` still rides through `weight()`.
+The `fit` term is build-aware, so a summoner/build that matches `freyr` will see him more often than the
+table's fit = 1 row suggests; `ALTAR_REPEAT_K 0.6^n` and `ALTAR_LAST_K 0.2` only space out consecutive draws.
+
+### 27.4 mod v21 = v20 ported to 0.3.0 (built, NOT installed)
+
+Pack `out/patch_0.3.0.pck`, **196 663 268 B, sha256 `a77cf1472c01f7ef…`**, built on `orig/patch_0.3.0.pck`
+(`46a83085…`): 13 files, 587 insertions / 34 deletions, 2 added members (`karma.gdc`, `tower_traps.gdc`),
+11 shadowed patch members. `build.sh --deep`: lint clean, every member hash verified, shadow audit clean,
+3 advisory decompiler re-wraps (the v13 gacha line, the two `horde_*_k` lines, the `MOD_EMP_PRIZES` line).
+`MOD_TAG` -> `mod-v21 on 0.3.0 …`, and the tag string now finally reports the two knobs that had drifted out of
+it while being retuned by hand: `crumb=1.25` (was `2.5`) and `choice_w @luk42 -> [0.01,20,47.5,32.5]`
+(was `[0.01,5,47.5,47.5]`).
+
+**Play-test debt is now four releases deep** — v21 carries the untested v18 (Morroc), v19+v21 (rarity ramp at the
+user's retuned top row), v20 (power mix) and the 0.3.0 port itself, plus the hand-retuned `MOD_CRUMB_MULT 1.25`.
+Probes to read afterwards: `mod_probe_power.txt`, `mod_probe_choices.txt` (now prints the *blended* weights, so it
+should read `weights=[0.01, 20.0, 47.495, 32.495]` at max luck), `mod_probe_cards.txt`, `mod_probe_events.txt`,
+`mod_probe_wheel.txt`, `mod_probe_potential.txt`, `mod_probe_traps.txt`, `mod_probe_player.txt`,
+`mod_probe_enemy.txt` (the mount proof). The altar mix has no probe - `Temple.draw()` is one roll per spawn and
+there is nothing to count per run; judge it by what you walk up to. New things a run will exercise that the mod has no knob for:
+Temple (donate/prayer/constancy pity), boss rush, horde arcade, Einherjar hall, druid, sniper, metronome.

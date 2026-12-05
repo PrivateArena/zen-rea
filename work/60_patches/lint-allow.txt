@@ -33,8 +33,14 @@ const MOD_TAG: = "mod-v8 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_
 const MOD_TAG: = "mod-v9 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6] xp=1.5 crumb=2.5 pot_up=[30,18] pot_same=0.70 refine=x2 grade=[1,1.15,1.5,2,2.6]"
 		var line: = {"k": str(keys.pick_random()), "t": lt}
 const MOD_TAG: = "mod-v10 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6] xp=1.5 crumb=2.5 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6]"
+# SUPERSEDED mod-v21 on 0.3.0 (core/altars.gd): the dev deleted the inline weighted roll in spawn() and
+# moved altar selection into the new Temple.draw()/Temple.weight() (core/temple.gd). MOD_ALTAR_W now
+# replaces the base "w" inside Temple.weight(), so these two lines no longer exist in any mounted layer.
 		total += float(GameData.ALTARS[id].get("w", 1.0))
 		r -= float(GameData.ALTARS[id].get("w", 1.0))
+# mod-v21 on 0.3.0 (core/temple.gd weight): the shipped base weight, replaced by MOD_ALTAR_W.get(id, ...).
+# The shipped "w" stays as the fallback argument, so an id we do not list keeps the developer's number.
+	var w: = float(GameData.ALTARS[id].get("w", 1.0)) * float(fit.get(id, 1.0))
 				world.altars.spawn(["baldur", "hel"].pick_random())
 	var crumbs: = 0 if e.summoned or training else _hits(star_crumb_chance(e) * drop, fused)
 		if not training and randf() < GameData.GOLD_PORING_CRUMB * drop:
