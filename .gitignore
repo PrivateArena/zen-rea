@@ -60,6 +60,7 @@ gdre_export.log
 *.rej
 !/work/60_patches/effective_0.2.7/
 !/work/60_patches/effective_0.2.12/
+!/work/60_patches/effective_0.3.0/
 
 # The odds/cadence/card/power probes under work/logs/ are hand-written tools (they regenerate the numbers quoted
 # in SWORD_WINGS_FARM_GUIDE.md / PATCH_SYSTEM.md), so they are tracked; their extracted const files
