@@ -49,7 +49,7 @@ rewrote a statement our knob sat in, re-point the knob and add the old line ther
 | `MidgardSurvivors.pck` | 557 MB, `GDPC` format **4**, `pack_flags=2` (relative names, **not encrypted**, key field zeroed), external (`embedded:false`), 14 383 members, sha256 `a8d0b35b…0328a8b6` |
 | Engine | `Godot Engine v4.7.2.stable.official`; project version `0.1.273`; `.gdc` bytecode revision **101** (= GDRE token `4.5.0-stable` / commit `ebc36a7`) |
 | Scripts | 131 `.gdc` (+134 `.remap`) in the base pack → **131 `.gd` recovered, 0 failures** |
-| Live patch layer (`user://patches/`) | `state.json`: base `0.1.273`, bridge `0.3.1` (`bridge_0.1.273_to_0.3.1.pck`, **383 MiB, 13 057 members, 197 `.gdc`** — the fat 0.3.0 content drop folded back into a bridge) + patch `0.3.4` (`patch_0.3.4.pck`, 20 MB, 80 members, **57 `.gdc`**, 50 of them shadowing the bridge) — a *delta* patch again, see §29. Packs are unsigned-on-disk; each update **deletes** the pack it replaces, a bridge update deletes the old bridge too, and a failed bridge mount wipes the dir. Downloads travel **encrypted** (`GDEC` + `PATCH_KEY`, `updater.gd _decrypt()`) and are decrypted on disk — §22.1/§22.2 |
+| Live patch layer (`user://patches/`) | `state.json`: base `0.1.273`, bridge `0.3.1` (`bridge_0.1.273_to_0.3.1.pck`, **383 MiB, 13 057 members, 197 `.gdc`** — the fat 0.3.0 content drop folded back into a bridge) + patch `0.3.4.1` (`patch_0.3.4.1.pck`, 20 MB, 83 members, **60 `.gdc`**, 53 of them shadowing the bridge) — a *delta* patch, and a **4-component** version (the pipeline handles it: `vcmp()` is `sort -V`), see §29. Packs are unsigned-on-disk; each update **deletes** the pack it replaces, a bridge update deletes the old bridge too, and a failed bridge mount wipes the dir. Downloads travel **encrypted** (`GDEC` + `PATCH_KEY`, `updater.gd _decrypt()`) and are decrypted on disk — §22.1/§22.2 |
 | `MidgardSurvivors.x86_64` | stock Godot 4.7.2 export template, stripped, no custom sections, no PCK/integrity/anti-cheat checks, aborts on `--main-pack`/`--path` (`disable_path_overrides=yes`) |
 | Native libs | `libeosg.linux.template_release.x86_64.so` (one `T`: `eosg_library_init`), `libEOSSDK-Linux-Shipping.so` — Epic EOS GDExtension, **optional by guard** `net_sync.gd:145-153` |
 
@@ -64,7 +64,7 @@ telemetry/leaderboard/cloud-save/update-manifest only. Consequence: `Rizin/Cutte
 | `work/10_evidence/` | 2 REA inventory bundles (45 MB each) |
 | `work/25_scripts/` | scripts-only recovery of the retail base — the fast place to grep/read 0.1.273 GDScript |
 | `work/30_recovered/` | full recovered project, 2.0 GB, 26 746 files (read-only study tree) |
-| `work/60_patches/` | **the live patch layer + all mod work.** `effective_<ver>/` = the `.gd` tree the game really runs (git-tracked source; newest = `effective_0.3.4`, 236 `.gd`; older ones kept as history). `update.sh` / `layer_sync.sh` / `layer_diff.sh` / `mod_apply.sh` / `layer_env.sh` = the pipeline above. `build.sh` = compile → pack → verify → install; `play.sh` (repo root) = launch/status/shadow probe. `PATCH_SYSTEM.md`, `lint-allow.txt`, `mod-<ver>.patch` + `mod-latest.patch`, `out/` = builds, `orig/` = **the only pristine official packs** (patch packs only — a bridge over `KEEP_MAX` is recorded by sha256, §29.1), `work/logs/layer-hashes-<ver>.txt` + `layer-manifest-<ver>.tsv` = provenance of a mount set |
+| `work/60_patches/` | **the live patch layer + all mod work.** `effective_<ver>/` = the `.gd` tree the game really runs (git-tracked source; newest = `effective_0.3.4.1`, 236 `.gd`; older ones kept as history). `update.sh` / `layer_sync.sh` / `layer_diff.sh` / `mod_apply.sh` / `layer_env.sh` = the pipeline above. `build.sh` = compile → pack → verify → install; `play.sh` (repo root) = launch/status/shadow probe. `PATCH_SYSTEM.md`, `lint-allow.txt`, `mod-<ver>.patch` + `mod-latest.patch`, `out/` = builds, `orig/` = **the only pristine official packs** (patch packs only — a bridge over `KEEP_MAX` is recorded by sha256, §29.1), `work/logs/layer-hashes-<ver>.txt` + `layer-manifest-<ver>.tsv` = provenance of a mount set |
 | `work/50_roundtrip/` | write-path sandbox; `REPORT.md` = the verified patch recipe; `launch_test/` = ready-to-run fixture |
 | `work/logs/` | `pck-files.txt`, `verify.baseline.json`, per-run logs, the measured-odds probes (`choice_odds_v19/`, `power_mix/`, `altar_odds/`, `emp_cadence/`) |
 
@@ -102,6 +102,6 @@ root**, text-only (GitHub-ready); tags `v<ver>-decompiled` = pristine live build
 ```sh
 git log --oneline | head -1                # the last commit unless you committed something
 git status --porcelain | wc -l             # expect 0 between steps
-git diff --stat v0.3.4-decompiled -- work/60_patches/effective_0.3.4   # = the mod
+git diff --stat v0.3.4.1-decompiled -- work/60_patches/effective_0.3.4.1 # = the mod
 cd work/60_patches && ./update.sh --dry-run      # what the next official patch would do (§22.5)
 ```

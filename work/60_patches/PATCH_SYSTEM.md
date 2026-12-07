@@ -1481,3 +1481,48 @@ now says `mod-v23`.
 * `_drop_specials()` now sets `bloody = 0.0` when `horde` is true (branches suppressed during a horde window).
   The power-drop roll has no horde gate, which is what the shipped elite branch does too — left alone.
 * New horde scaling math in `main.gd` (`horde_dmg_k` / `horde_hp_k` probe lines) is untouched.
+
+### 29.5 Same day: 0.3.4 → **0.3.4.1** (hotfix delta) and mod v24 (`498561a08e2836ec…`)
+
+The dev shipped a third pack 26 minutes later. `state.json` → `{"base":"0.1.273","bridge":{"…0.3.1…"},"file":
+"patch_0.3.4.1.pck","version":"0.3.4.1"}` — **4-component version**, which the pipeline handles unchanged: every
+order test is `vcmp()` = `sort -V` (`layer_env.sh:238`), so `0.3.4 < 0.3.4.1` and `layer_prev 0.3.4.1` = `0.3.4`.
+The bridge is untouched, so `layer_sync.sh` re-hashes it, finds `raw_bridge_0.3.1`/`scripts_bridge_0.3.1` already
+there and **reuses** the 197-script decompile; only the new patch pack is extracted (60 `.gdc`) and decompiled
+(0 failures). Members seen by the game: 13 075 → 13 075 (**+0, −0**).
+
+| | 0.3.4 | 0.3.4.1 |
+| --- | --- | --- |
+| patch pack | 20 649 696 B, 80 members, 57 `.gdc`, sha `85a1f7de…` | 20 677 632 B, 83 members, 60 `.gdc`, sha `2cf04d3f…` |
+| our build | 83 members | **86** members (83 + the same 3 bridge-owned knobs), sha `498561a0…` |
+
+**What the dev changed** (9 scripts, 3 of them ours, **no balance const the mod reads**):
+
+1. **Horde dynamic difficulty got a second governor.** `HORDE_RETUNE_UP` 10.0 → **3.0** (the per-window HP
+   multiplier ceiling) and two new consts `HORDE_RETUNE_KILLS_UP 0.6` / `HORDE_RETUNE_KILLS_DOWN 0.3`;
+   `World._horde_tune()` now tracks `kills` as well as damage and clamps the wanted multiplier *down* when
+   kills-per-second fall below `0.6 × HORDE_KILLS_S` (and to `× HORDE_RETUNE_DOWN` below `0.3 ×`). The fast-track
+   also requires `kps >= HORDE_KILLS_S` now. Untouched by us — no knob there, but it changes how a horde run
+   *feels* next to the v18–v23 numbers, so it is play-test context, not a gap.
+2. **Loot-roll auto-pass gained «Pasar + únicos»** (`pass_all`). Not new files: `core/loot_roll.gd`,
+   `ui/loot_panel.gd`, `ui/loot_roll_show.gd` already ship in the 0.3.1 bridge, and the hotfix **re-ships them in
+   the patch** (that is the +3 members: `AUTO_MODES` + `pass_all`, a new `LootRoll.passing()`, the tooltip that
+   stops promising a unique-choice window, a smaller die `DIE 64 → 42` and a queue filter that now only shows
+   rolls *you* wanted). They read nothing we mod — no `GACHA`, no `POWER_DROPS`, no `card_tier()`, no
+   `drop_rate()`. Layer note: 60 patch scripts = **53 shadowing the bridge + 7 patch-only**, the same 7 as
+   0.3.4 (`cepheus2/finale_over/guard/hordearena…` tests, `pacts3_test`, `potauto_test`, `stuck_test`,
+   `ui/lucile_wheel.gd`).
+
+**Our port (v23 → v24) is a version string only.** `patch --merge` said *applied clean* — the dev's three files
+missed every choke point (in the v24 tree: `game_data.gd` dev insert at 12369 vs our knobs at 10359 / 12150 /
+13765 ff.; `menus.gd` dev insert at 16802 vs ours at 22516 / 29361 / 29403; `main.gd` dev insert in
+`_horde_tune()` vs ours in `_kill` / `_drop_specials` / `_take_card`) — so
+`mod_apply.sh --check` reports 0 conflicts, **76 knob sites in the same function as `effective_0.3.4`**, 0 moved,
+0 lint gaps, and the census of the 39 `MOD_*` symbols is identical. `MOD_TAG` → `mod-v24 on 0.3.4.1`
+(`player.gd:37`, `enemy.gd:283`), MVP probe line → `mod-v24`; `build.sh --deep`: 15 `.gdc` verified, 86 members,
+lint clean. `wings_test/run.sh` (now reading `state.json`) 34 assertions, 0 failures on this tree.
+
+Two hygiene notes: `patch` leaves `*.gd.orig` next to a file even when the hunks merge — `.gitignore` already
+excludes them (`*.gd.orig`, `*.rej`), and `layer_sync.sh` strips `.gdc/.uid/.remap` but not those, so
+`find effective_<ver> -name '*.orig' -delete` before committing; and a stale `MOD_` grep will match the dev's own
+`_MOD_ROWS` in `menus.gd`, which is why the census compares *counts across layers*, not presence alone.

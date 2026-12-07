@@ -10,6 +10,21 @@ Never delete an entry; append above.
 
 ---
 
+**2026-12-07** — **mod v24: re-applied on official 0.3.4.1 (built `498561a08e2836ec…`, NOT installed; supersedes
+v23, which was never installed)** — 26 minutes after the 0.3.4 ingest the dev pushed another **delta**
+(`patch_0.3.4.1.pck`, 83 members, **60** `.gdc`, same bridge). Two changes, both outside our 15 files: the horde
+dynamic-difficulty governor gained a **kills-per-second** term (`HORDE_RETUNE_UP` 10.0 → 3.0, new
+`HORDE_RETUNE_KILLS_UP 0.6` / `_DOWN 0.3`, `World._horde_tune()` now clamps HP growth when kills/s < 0.6 ×
+`HORDE_KILLS_S`) and the loot-roll auto-pass option gained **«Pasar + únicos»** (`pass_all`) — the hotfix
+re-ships three *bridge* scripts (`core/loot_roll.gd`, `ui/loot_panel.gd`, `ui/loot_roll_show.gd`), which is the
++3 members, and also shrinks the loot die and filters the window to rolls you actually wanted. `layer_diff`: +0/−0 members, 9
+scripts changed, **no balance const the mod reads moved**. `patch --merge` applied **clean** — no hand resolution
+this time; audit: 76 knob sites in the same function as `effective_0.3.4`, 0 moved, 0 lint gaps, 39 `MOD_*`
+symbols with identical counts; `wings_test` 34/0. Only `MOD_TAG` changed (`mod-v24 on 0.3.4.1`) →
+`out/patch_0.3.4.1.pck`, **86 members** (83 + the 3 bridge-owned knobs). Pipeline note: a **4-component version**
+needs no code change — `vcmp()` is `sort -V`, so `0.3.4 < 0.3.4.1` and `layer_prev` still finds 0.3.4, and the
+untouched bridge's 197-script decompile was reused, not redone. Analysis: **§29.5**.
+
 **2026-12-07** — **mod v23: the mod re-applied on official 0.3.4 (built `019ceaad7ecb5676…`, NOT installed)** —
 the dev folded the fat 0.3.0 content drop back into a **new bridge** (`bridge_0.1.273_to_0.3.1.pck`, 383 MiB,
 13 057 members, **197** `.gdc`) and went back to a real delta patch (`patch_0.3.4.pck`, 20 MB, 80 members,

@@ -3,12 +3,12 @@
 The ordered todo list. Completed steps do not belong here — they go to `CHANGELOG.md` (dated entry) and, if they
 taught something, to `work/60_patches/PATCH_SYSTEM.md` as a new §. Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v23 on 0.3.4 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v24 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
 
-Built (`work/60_patches/out/patch_0.3.4.pck`, sha `019ceaad7ecb5676…`), **not installed** — the live layer is the
-official `0.3.4` (bridge 0.3.1 + delta patch) right now, so the game plays stock. v23 = v22 re-applied onto that
-layer: `layer_diff` found **no balance const changed** and 13 of the 15 patched scripts moved, so nothing was
-retuned (analysis: `PATCH_SYSTEM.md` §29). This build still carries **five releases of unplayed change**: v18
+Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `498561a08e2836ec…`), **not installed** — the live layer is the
+official `0.3.4.1` (bridge 0.3.1 + delta patch) right now, so the game plays stock. v24 = v23 re-applied onto that
+layer, and v23 = v22 onto 0.3.4: `layer_diff` found **no balance const changed** in either port, so nothing was
+retuned (analysis: `PATCH_SYSTEM.md` §29 / §29.5). This build still carries **five releases of unplayed change**: v18
 (Morroc), v19 (rarity ramp, then hand-retuned), v20 (power-drop mix), v22 (wings) and the v23 port. Read the probes
 after one run (`./play.sh --probe`), then `./build.sh --deep --install`. The wings half has **no probe** — check it
 in the UI (Kafra *Equipo inicial*, the Valkyria screen, the warehouse sell) and re-run `wings_test/run.sh` after any
@@ -16,15 +16,16 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 
 | Check | Expected | Retune at |
 | --- | --- | --- |
-| **mount first** | `./play.sh --status` says `MODIFIED` for `patch_0.3.4.pck` once installed; a probe file missing = the mod is not mounted | `./play.sh --layer game_data.gdc` |
-| **power-drop mix** (§26, §29.2) | `user://mod_probe_power.txt` ≈ 49 % Bubble Gum / 49 % Berserk Potion / 1 % Frozen Rose / 1 % Token of Siegfried. **v23 difference:** the dev deleted the `* drop` term from the non-elite roll, so with `MOD_POWER_RATE 1.0` the cadence is now *independent of drop rate* (~1 per 606 kills at 0 drop rate, and the same for drop-rate builds — v22 gave them more) | mix `MOD_POWER_W` (`game_data.gd:13813`), cadence `MOD_POWER_RATE` (`:13819`) |
+| **mount first** | `./play.sh --status` says `MODIFIED` for `patch_0.3.4.1.pck` once installed; a probe file missing = the mod is not mounted | `./play.sh --layer game_data.gdc` |
+| **power-drop mix** (§26, §29.2) | `user://mod_probe_power.txt` ≈ 49 % Bubble Gum / 49 % Berserk Potion / 1 % Frozen Rose / 1 % Token of Siegfried. **v23 difference:** the dev deleted the `* drop` term from the non-elite roll, so with `MOD_POWER_RATE 1.0` the cadence is now *independent of drop rate* (~1 per 606 kills at 0 drop rate, and the same for drop-rate builds — v22 gave them more) | mix `MOD_POWER_W` (`game_data.gd:13820`), cadence `MOD_POWER_RATE` (`:13826`) |
 | **level-up rarity ramp** (§25, hand-tuned to `[0.01, 20, 47.495, 32.495]`) | `mod_probe_choices.txt` must read `weights=[0.01, 20.0, 47.495, 32.495] luk=…` at the luck ceiling: Común 0.01 %, Rara 20 %, Épica 47.5 %, **Legendaria 32.5 % ≈ 1 offer in 3.1**; Común/Rara still near-shipped at low luck | `MOD_CHOICE_W_MAX` (`player.gd:28`), ramp length `MOD_CHOICE_LUK_MAX` (`:27`, 42 eff_stat = real LUK 74) |
 | side effect of the ramp | every Legendaria also gives `all_stats: 1` (`player.gd`), so expect **~240 all-stat points per run** (v18: ~50) — the dominant power effect | split Épica/Legendaria in the last two rows above |
-| **Satan Morroc** (§24) | omen + boss in ≈7 of 10 eligible runs (Geffen-region and up, danger ≥ 5, never Endless Tower, one per run) around 5:00–6:00, then `+5 niveles` | `MOD_MORROC_SPAWN` (`game_data.gd:13768`): 1.43 → 50 %, 2.86 → always |
-| **MVP cards** (§23) | `mod_probe_cards.txt` counts real pickups: expected ~17/run at `2.4` (was ~7); during a featured/horde window the roll still saturates at 1.0 (§27.1c) | `MOD_MVP_CARD_MULT` (`game_data.gd:13758`) |
+| **Satan Morroc** (§24) | omen + boss in ≈7 of 10 eligible runs (Geffen-region and up, danger ≥ 5, never Endless Tower, one per run) around 5:00–6:00, then `+5 niveles` | `MOD_MORROC_SPAWN` (`game_data.gd:13775`): 1.43 → 50 %, 2.86 → always |
+| **MVP cards** (§23) | `mod_probe_cards.txt` counts real pickups: expected ~17/run at `2.4` (was ~7); during a featured/horde window the roll still saturates at 1.0 (§27.1c) | `MOD_MVP_CARD_MULT` (`game_data.gd:13765`) |
 | **altar mix** (§27.3) | useful altars 86 % of spawns (Emperium ≈1 in 5); `freyr`/`ullr` appear at their shipped weight on purpose; `eir`/`skadi`/`vidarr` need Temple tier 3/3/5 | `MOD_ALTAR_W` (`game_data.gd:12150`) — read inside `Temple.weight()`, which ships in the **bridge** now |
 | **Star Crumb** | at `MOD_CRUMB_MULT 1.25` crumbs should be ≈+25 % over shipped, incl. the Golden Poring source | `main.gd:303` |
 | **Sword Wings** (§28, guide §13) | Thief can equip the `slots 3` / awakened pair of another class; assigning it in the Kafra moves the class's whole `+N` onto it and leaves the old pair `+0 · Sin equipar`; `Plumas de Valkyria` unchanged across the swap; the retired pair sells in the warehouse (a `+10` one needs right-click *Desbloquear* first); the hint under the ladder reads "Cualquier clase puede llevarlas…" | `MOD_WINGS_FREE/_TRANSFER/_SELL/_REAWARD` (`game_data.gd:10359` ff., above `WING_REFINE_MAX`) |
+| **NEW in 0.3.4.1 — horde difficulty** (§29.5) | the horde now also throttles on **kills/sec**: a slow-clearing build sees HP growth clamped to ×1 and ×0.5 (below 0.6 / 0.3 × `HORDE_KILLS_S`), and the fast-track needs `kps >= HORDE_KILLS_S`; `HORDE_RETUNE_UP` fell 10 → 3, so a horde run is materially easier to keep under than in v18-v23 notes | nothing modded — if it is still wrong, a `MOD_HORDE_*` knob is a new decision, not a port |
 | **NEW in 0.3.4 — the dev's purification gate** (§29.2) | only the pair a class **ranks first** purifies (`own_wings(cid).uid == uid`). After a Kafra swap the class's worn pair must still purify (the swap strips `cls` off the siblings, even off a Hell-won pair); a *spare* pair of the same class must be refused | nothing to retune — if the worn pair is refused, that is a bug in the resolution, re-run `wings_test/run.sh` and re-read §29.2 |
 | side effect to watch | the shipped `wings_of_class()` is also what gated the **wings slot**: every class shows a wings slot as soon as one pair exists anywhere, and «Auto» in the Equipo inicial skips pairs another class wears (it will not steal) | guide §13.1 |
 | caps still holding | `mod_probe_enemy.txt` clock cap, `mod_probe_traps.txt`, `mod_probe_player.txt` mechanics cap ≤ 15 % max HP | §9/§12 tables in `PATCH_SYSTEM.md` |
