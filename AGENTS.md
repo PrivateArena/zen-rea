@@ -8,7 +8,7 @@ lives, the commands, the house rules. Everything else moved out on 2026-12-05:
 | --- | --- |
 | `CHANGELOG.md` | the dated diary (what shipped, which pack, which sha). Append on top, never rewrite. |
 | `PLAN.md` | the ordered todo list, including what is waiting on a human play-test. |
-| `work/60_patches/PATCH_SYSTEM.md` | the findings, §1–§29. §7 balance map, §10 update behaviour, §20 the scripted pipeline, §22 the bridge split, §27 the 0.3.0 fat patch + the Temple rework, §29 the 0.3.4 bridge swap + the delta port. |
+| `work/60_patches/docs/*.md` | the findings, §1–§32, split by topic; `PATCH_SYSTEM.md` is the §→file index. §7 balance map, §20/§22.3 the pipeline, §22/§29 the layer model, §27/§29 the 0.3.x updates, §30 the batching, §31 the save move, §32 the drop-marker cap. |
 | `work/60_patches/SWORD_WINGS_FARM_GUIDE.md` | the tier-`slots` item bug + the Endless Tower wings farm. |
 | `/media/jang/home/PortableApp/re/PROJECT_OVERVIEW.md` | the RE environment itself. |
 
@@ -32,7 +32,8 @@ cd work/60_patches && ./update.sh --deep
 moved where our knobs live) → `mod_apply.sh --build` (re-apply `mod-latest.patch` with `patch --merge`, audit,
 build). It **never installs**, it **stops with exit 3** on a merge conflict instead of shipping one, and it
 **dies** if a pack that `state.json` mounts is missing. Resolve a conflict by keeping the developer's new code and
-moving our knob onto it — worked examples: §19.1 (gacha dict), §27.1 (deleted function, centralised drop term).
+moving our knob onto it — worked examples: `docs/official-updates-0.2.x.md` §19.1 (gacha dict),
+`docs/official-updates-0.3.x.md` §27.1 (deleted function, centralised drop term).
 Then `./mod_apply.sh --ver <ver> --check --build --deep`.
 
 Rules inside the loop: the pristine decompile is committed and tagged **before** any edit (`v<ver>-decompiled`),
@@ -64,7 +65,7 @@ telemetry/leaderboard/cloud-save/update-manifest only. Consequence: `Rizin/Cutte
 | `work/10_evidence/` | 2 REA inventory bundles (45 MB each) |
 | `work/25_scripts/` | scripts-only recovery of the retail base — the fast place to grep/read 0.1.273 GDScript |
 | `work/30_recovered/` | full recovered project, 2.0 GB, 26 746 files (read-only study tree) |
-| `work/60_patches/` | **the live patch layer + all mod work.** `effective_<ver>/` = the `.gd` tree the game really runs (git-tracked source; newest = `effective_0.3.4.1`, 236 `.gd`; older ones kept as history). `update.sh` / `layer_sync.sh` / `layer_diff.sh` / `mod_apply.sh` / `layer_env.sh` = the pipeline above. `build.sh` = compile → pack → verify → install; `play.sh` (repo root) = launch/status/shadow probe/save backup; `savedir.sh` = move the game's `user://` saves to `saves/` on the HDD and back (§31). `PATCH_SYSTEM.md`, `lint-allow.txt`, `mod-<ver>.patch` + `mod-latest.patch`, `out/` = builds, `orig/` = **the only pristine official packs** (patch packs only — a bridge over `KEEP_MAX` is recorded by sha256, §29.1), `work/logs/layer-hashes-<ver>.txt` + `layer-manifest-<ver>.tsv` = provenance of a mount set |
+| `work/60_patches/` | **the live patch layer + all mod work.** `effective_<ver>/` = the `.gd` tree the game really runs (git-tracked source; newest = `effective_0.3.4.1`, 236 `.gd`; older ones kept as history). `update.sh` / `layer_sync.sh` / `layer_diff.sh` / `mod_apply.sh` / `layer_env.sh` = the pipeline above. `build.sh` = compile → pack → verify → install; `play.sh` (repo root) = launch/status/shadow probe/save backup; `savedir.sh` = move the game's `user://` saves to `saves/` on the HDD and back (§31). `docs/*.md` = the findings §1–§32 (`PATCH_SYSTEM.md` = the §→file index), `lint-allow.txt`, `mod-<ver>.patch` + `mod-latest.patch`, `out/` = builds, `orig/` = **the only pristine official packs** (patch packs only — a bridge over `KEEP_MAX` is recorded by sha256, §29.1), `work/logs/layer-hashes-<ver>.txt` + `layer-manifest-<ver>.tsv` = provenance of a mount set |
 | `saves/` | **the game's `user://` directory, relocated here from `~/.local/share` (§31)** — `godot/app_userdata/Midgard Survivors/` holds `profile.json`/`.bak`/`.builds`, `save_snapshots/`, `notes_cache.json`, settings and the `mod_probe_*.txt`; `patches`/`shader_cache`/`vulkan`/`native`/`logs` are **directory** symlinks back to the SSD (a *file* symlink would be destroyed by the game's `rename()`s). `backup/` = the tar `play.sh` writes before each launch (14 kept, ~18 MB each). Git-ignored by the repo's root `/*` rule; managed by `work/60_patches/savedir.sh`, followed automatically by every tool via `layer_env.sh` |
 | `work/50_roundtrip/` | write-path sandbox; `REPORT.md` = the verified patch recipe; `launch_test/` = ready-to-run fixture |
 | `work/logs/` | `pck-files.txt`, `verify.baseline.json`, per-run logs, the measured-odds probes (`choice_odds_v19/`, `power_mix/`, `altar_odds/`, `emp_cadence/`) |

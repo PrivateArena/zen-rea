@@ -1,7 +1,8 @@
 # PLAN — Midgard Survivors RE
 
 The ordered todo list. Completed steps do not belong here — they go to `CHANGELOG.md` (dated entry) and, if they
-taught something, to `work/60_patches/PATCH_SYSTEM.md` as a new §. Procedure lives in `AGENTS.md`.
+taught something, to the right `work/60_patches/docs/*.md` file as a new § (+ a row in `PATCH_SYSTEM.md`).
+Procedure lives in `AGENTS.md`.
 
 ## 1. Play-test mod v26 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
 
@@ -10,7 +11,7 @@ was play-tested** ("10× better"); v26 = v25 + the drop-glow cap (§32) and is w
 Since 2026-12-08 the save lives in `<repo>/saves/…` (HDD) and `play.sh` archives it before every launch
 (§31) — the first launch is therefore also the first backup; check `saves/backup/` once. v24 = v23 re-applied onto that
 layer, and v23 = v22 onto 0.3.4: `layer_diff` found **no balance const changed** in either port, so nothing was
-retuned (analysis: `PATCH_SYSTEM.md` §29 / §29.5). v25 = v24 + the horde card-pickup fix (§30, PLAN §2);
+retuned (analysis: `docs/official-updates-0.3.x.md` §29/§29.5). v25 = v24 + the horde card-pickup fix (§30, PLAN §2);
 it still carries **five releases of unplayed balance change**: v18 (Morroc), v19 (rarity ramp, then
 hand-retuned), v20 (power-drop mix), v22 (wings) and the v23/v24 ports. Read the probes
 after one run (`./play.sh --probe`), then `./build.sh --deep --install`. The wings half has **no probe** — check it
@@ -34,7 +35,7 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 | **NEW in 0.3.4.1 — horde difficulty** (§29.5) | the horde now also throttles on **kills/sec**: a slow-clearing build sees HP growth clamped to ×1 and ×0.5 (below 0.6 / 0.3 × `HORDE_KILLS_S`), and the fast-track needs `kps >= HORDE_KILLS_S`; `HORDE_RETUNE_UP` fell 10 → 3, so a horde run is materially easier to keep under than in v18-v23 notes | nothing modded — if it is still wrong, a `MOD_HORDE_*` knob is a new decision, not a port |
 | **NEW in 0.3.4 — the dev's purification gate** (§29.2) | only the pair a class **ranks first** purifies (`own_wings(cid).uid == uid`). After a Kafra swap the class's worn pair must still purify (the swap strips `cls` off the siblings, even off a Hell-won pair); a *spare* pair of the same class must be refused | nothing to retune — if the worn pair is refused, that is a bug in the resolution, re-run `wings_test/run.sh` and re-read §29.2 |
 | side effect to watch | the shipped `wings_of_class()` is also what gated the **wings slot**: every class shows a wings slot as soon as one pair exists anywhere, and «Auto» in the Equipo inicial skips pairs another class wears (it will not steal) | guide §13.1 |
-| caps still holding | `mod_probe_enemy.txt` clock cap, `mod_probe_traps.txt`, `mod_probe_player.txt` mechanics cap ≤ 15 % max HP | §9/§12 tables in `PATCH_SYSTEM.md` |
+| caps still holding | `mod_probe_enemy.txt` clock cap, `mod_probe_traps.txt`, `mod_probe_player.txt` mechanics cap ≤ 15 % max HP | §9/§12 tables in `docs/mod-designs-v1-v13.md` |
 | untouched by design | the 0.3.x additions: horde arcade + the 0.3.4 **horde cards/descent/rift FX** (§29.4), Temple (donate/tier/prayer/constancy pity), boss rush, Einherjar hall, druid, sniper, metronome, `pacts2`/`pacts3`, town/chat/`build_manager` UI, the older `rebel`/`thief_arts`/`job_board`/`kafra_walk`/`build_card`, world bosses, combos | — |
 
 If a probe file is missing, the mod is not mounted (that is what `--status` and `--layer game_data.gdc` are for).
@@ -94,7 +95,7 @@ Look for `[RT-TEST]` in a bottom-centre loading tip (`menus.gd:3614`, ~1 tip in 
 
 ## 5. Hygiene (do these continuously, they are the reason the docs stay readable)
 
-* New finding → a § in `PATCH_SYSTEM.md`; new event → a dated line in `CHANGELOG.md`; new intent → a bullet here.
+* New finding → a § in the right `work/60_patches/docs/*.md` file + a row in `PATCH_SYSTEM.md`; new event → a dated line in `CHANGELOG.md`; new intent → a bullet here.
   `AGENTS.md` only ever holds procedure.
 * After a delegated task that touches `work/`: `git status --porcelain | wc -l` must be 0 and
   `git diff --stat v<ver>-decompiled -- work/60_patches/effective_<ver> | tail -1` must be the whole mod.

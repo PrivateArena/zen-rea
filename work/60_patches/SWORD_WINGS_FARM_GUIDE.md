@@ -3,7 +3,7 @@
 Reverse-engineered from the **installed** patch layer `effective_0.2.7/` (0.2.7 + our mod v12; the mod
 touches none of the code below — see §7). Every claim is `file:line` verifiable in that tree.
 Verified 2026-11-22; §11/§12 (three player-reported findings + mod v15) verified 2026-11-23 against the
-same tree with mod v15 applied. Related: `PATCH_SYSTEM.md` (patch layer / mod pipeline).
+same tree with mod v15 applied. Related: `docs/` (findings, index in `PATCH_SYSTEM.md`).
 
 ---
 
@@ -255,7 +255,7 @@ at `equipment.gd:729-733`):
 
 ## 9. Optional: make it obtainable by design (mod v13 candidate — not built)
 
-Cheapest change that respects `PATCH_SYSTEM.md` §14/§20 (prefer pure insertion):
+Cheapest change that respects `docs/official-updates-0.2.x.md` §14 / `docs/pipeline-runbook.md` §20 (prefer pure insertion):
 
 1. `sword_wings` `"rank": 99` → `6` in `game_data.gd:7258` — eligibility drops to **15 game-min** at bonus 3.
    Keep `rank ≥ 6` so `score()` (`equipment.gd:1026`) doesn't treat it as trash in the bag-overflow path.
@@ -473,7 +473,7 @@ Install only after a play-test: `./build.sh --install` (or `./update.sh --skip-s
 ## 13. mod v22 — the wings are gear now, not class trophies (2026-12-06)
 
 §1's `tier slots` bug and §11.1's once-per-class grant stay exactly as written; what changed is that the mod
-switched the class lock off. Full analysis in `PATCH_SYSTEM.md` §28. Player-visible rules:
+switched the class lock off. Full analysis in `docs/mod-designs-v22-sword-wings.md` §28. Player-visible rules:
 
 1. **Any class can wear any pair.** The `slots` count (the `+30 %` / `+60 %` / `+90 %` multiplier of §1) and the
    Hel awakening ride on the **item**, so the strongest pair in the warehouse belongs to whoever equips it.
@@ -484,7 +484,7 @@ switched the class lock off. Full analysis in `PATCH_SYSTEM.md` §28. Player-vis
 3. **Purifying at the Valkyria claims the pair you picked.** If the selected pair belongs to nobody, clicking
    *Purificar* assigns it to the class you are talking to and pays with that class's feathers.
    **From official 0.3.4 the Valkyrie also refuses a pair the class does not rank first** (shipped
-   `own_wings(cid).uid == uid` gate, `PATCH_SYSTEM.md` §29.2). With the mod on that is not a restriction in
+   `own_wings(cid).uid == uid` gate, `docs/official-updates-0.3.x.md` §29.2). With the mod on that is not a restriction in
    practice — assigning a pair in the *Equipo inicial* strips the claim from the class's other pairs, including
    a Hel-won one, so the pair you wear is the pair you can purify. If a purify is refused after a swap, that is a
    mod bug: re-run `wings_test/run.sh` and read §29.2.

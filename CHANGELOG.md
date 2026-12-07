@@ -1,7 +1,8 @@
 # CHANGELOG — Midgard Survivors RE
 
 What happened, in order, newest first. This is the **diary**: findings get written up in
-`work/60_patches/PATCH_SYSTEM.md` (numbered §) or `work/60_patches/SWORD_WINGS_FARM_GUIDE.md`, decisions and
+`work/60_patches/docs/*.md` (numbered §, index in `work/60_patches/PATCH_SYSTEM.md`) or
+`work/60_patches/SWORD_WINGS_FARM_GUIDE.md`, decisions and
 procedure live in `AGENTS.md`, unfinished work in `PLAN.md`. An entry here says *that* it happened and points at
 the section that explains *how*.
 
@@ -9,6 +10,19 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-07** — **docs: `PATCH_SYSTEM.md` split by topic into `work/60_patches/docs/*.md` (no pack
+change)** — *(dated by the system clock; the two entries below say 2026-12-08, one day ahead of it)* — the single 135 KB findings file crossed a size where reading one finding meant scrolling past
+thirty others. §1–§32 moved verbatim (byte-exact extraction, section numbers untouched) into 10 topic files:
+`patch-layer-anatomy.md` (§1–§4 + the preamble), `pipeline-runbook.md` (§6/§10/§20), `balance-map.md` (§7),
+`workspace-and-saves.md` (§5/§8/§31), `mod-designs-v1-v13.md` / `mod-designs-v17-v20.md` /
+`mod-designs-v22-sword-wings.md` / `mod-designs-v25-v26-performance.md`, and `official-updates-0.2.x.md` /
+`official-updates-0.3.x.md`. `PATCH_SYSTEM.md` survives as the §→file index (~100 lines, subsection-granular,
+plus the supersession/threading notes), so the ~110 existing `PATCH_SYSTEM.md §N` references in `*.sh`
+comments, `effective_*/**/*.gd`, `mod-*.patch`, `lint-allow.txt` and the READMEs keep resolving — none of
+those files was touched. A verification script re-parsed the original into blocks and asserted every block
+occurs byte-identically in its new file and that no line was lost or invented (1814/1814). `.gitignore`
+re-includes `docs/*.md`; `AGENTS.md`, `PLAN.md`, `SWORD_WINGS_FARM_GUIDE.md` point at the new homes.
+
 **2026-12-08** — **mod v26: the drop-marker glow gets a cap and a knob (built `f5e27bdfa399df37…`, NOT
 installed)** — v25 play-tested: "10× better", but 100 mobs + a pile of drops still sat at 12-25 FPS and the
 glow discs under the drops were the suspect. They are real cost: `World._drop_marker` (`main.gd:17279`) draws
