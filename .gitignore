@@ -36,6 +36,7 @@
 !/work/60_patches/lint-allow.txt
 !/work/60_patches/mod-latest.patch
 !/work/60_patches/effective_0.3.4/
+!/work/60_patches/effective_0.3.4.1/
 # the wings accounting harness (PATCH_SYSTEM.md 28.2): the template + runners are source, wings_test.gd is generated
 !/work/60_patches/wings_test/
 /work/60_patches/wings_test/*
