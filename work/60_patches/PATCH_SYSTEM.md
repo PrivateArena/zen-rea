@@ -1,4 +1,4 @@
-# PATCH_SYSTEM.md — index of findings (§1–§32)
+# PATCH_SYSTEM.md — index of findings (§1–§34)
 
 The reverse-engineering findings used to live in this one 135 KB file; since 2026-12-07 they are split by
 topic into `docs/*.md`. This file is only the router: a `§N` reference anywhere in the repo points at a
@@ -71,6 +71,12 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §31.3 | The backup: before the launch, not after | [docs/workspace-and-saves.md#313-the-backup-before-the-launch-not-after] |
 | §32 | mod v26 — drop-marker glow: a cap, two knobs, zero rewritten lines (built `f5e27bdfa399df37…`, not installed) | [docs/mod-designs-v25-v26-performance.md#32-mod-v26--drop-marker-glow-a-cap-two-knobs-zero-rewritten-lines-built-f5e27bdfa399df37-not-installed] |
 | §33 | mod v27 — death cosmetics: the corpse is nobody's business, so let it go (built `2663a435e47e73ae…`, not installed) | [docs/mod-designs-v27-death-cosmetics.md#33-mod-v27--instant-vanish-on-kill-built-2663a435e47e73ae-not-installed] |
+| §34 | mod v28 — the Kafra walk: one whitelist, four cards, zero rewritten lines (built `ec19f182a6245ca1…`, not installed) | [docs/mod-designs-v28-kafra-walk.md#34-mod-v28--a-fixed-four-card-kafra-offer-built-ec19f182a6245ca1-not-installed] |
+| §34.1 | What ships: cadence, pool, and how many cards | [docs/mod-designs-v28-kafra-walk.md#341-what-ships-cadence-pool-and-how-many-cards] |
+| §34.2 | The knob | [docs/mod-designs-v28-kafra-walk.md#342-the-knob] |
+| §34.3 | The three that go, and what does *not* go with them | [docs/mod-designs-v28-kafra-walk.md#343-the-three-that-go-and-what-does-not-go-with-them] |
+| §34.4 | Deliberately not touched | [docs/mod-designs-v28-kafra-walk.md#344-deliberately-not-touched] |
+| §34.5 | Verification | [docs/mod-designs-v28-kafra-walk.md#345-verification] |
 
 ## Where a new finding goes
 
@@ -92,9 +98,10 @@ the `§` row here.
   ("a patch is a full content drop") by §29.1; §10/§14/§19 prose by §22.5 where they differ.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
-  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33). Play-test debt follows that chain.
+  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34). Play-test debt follows that chain.
 - Cross-file `§` pointers that a reader will need: §17→§14.1, §18→§14.1, §21→§18, §25→§12 (x4), §26→§18
   and §26→§11, §23→§21/§22, §29.1→§27, §29.4→§27.3, §30.2/§30.4→§23, §31→§30, §31.3→§30, §32→§30,
+  §34.2→§32 (the zero-rewritten-lines shape),
   §19.2→§3, §6→§3, §9→§5, §10→§5.
 - Known bad reference, left as-is in the source text: §27's "the patch pack grew fat" paragraph cites `(§21)`
   for the claim actually made in §22.1 (mis-numbered before the split; `§21` is mod v13 gacha odds).

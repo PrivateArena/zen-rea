@@ -10,6 +10,36 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-07** — **mod v28: the Kafra walk always offers the four blessings worth taking (built
+`ec19f182a6245ca1…`, NOT installed)** — the ask was a pick list: Kafra walks in "every few minutes offering
+blessings", and "set the other blessings to 0 %, keep only sweep, star, emperium, ymir … the rest won't as they are
+not useful".
+
+`core/kafra_walk.gd offer()` (`:186`) is not a weight table, so there is nothing to zero: it takes the shipped
+`KAFRA_WALK.pool` of six ids, runs four *eligibility* gates (a cut already pending, no raid-supported stage MVP for
+`ymir`, a runner already alive for `golden`), `shuffle()`s it and slices it, then prepends `"emperium"` — which is
+why Emperium is card 1 of every offer and is not in the pool at all. `n` is 3 at Sage `kafra_walk` level 1 and 4 from
+level 2 (`KAFRA_WALK.options` + 1, under a `mini(4, …)`), so with all six eligible each pool blessing sits at 3/6 =
+50 % per walk, and `sweep`/`star` — the only two unconditional ids — can still be hidden by the slice.
+
+Two insertions, **zero `lint-allow.txt` rows** (the §32/§33 shape): `const MOD_KAFRA_KEEP = ["emperium", "ymir",
+"sweep", "star"]` in `game_data.gd:14160`, under the dict it names, and a gate in `offer()` between the shipped pool
+and the shipped `shuffle()` — filter the pool through the whitelist, then `n = pool.size() + 1` so the slice cannot
+cut a keeper. That is the "always show up" half and it degrades honestly: on a stage whose MVP the raid layer cannot
+handle, `ymir` is still gated out by the developer's own check and the row is three cards instead of a padded four.
+`MOD_KAFRA_KEEP = []` or `./build.sh --restore` gives the shipped 50 %-per-blessing lottery back.
+
+Nothing was deleted from `KAFRA_WALK_OPTS` or `KAFRA_WALK.pool`: `mvp_raid.gd:1153` reads the `mvp_half` and
+`valk_half` entries to print its own boss HUD line and `debug_menu.gd:17914` iterates the whole dict, so shrinking
+the data would crash live code to save three unused rows of text. The three dropped blessings only stop being
+offered — and Golden Porings in particular are untouched, because `main.gd:20507-20511` spawns them on
+`RUNNER.check`/`RUNNER.chance` on its own schedule, the debug menu still has its button, and `pick()` still refreshes
+a runner that is already alive. Cadence (`every` 240 s / 180 / 150, `start` 6 s at level 5) and the strength of the
+four keepers (`emp_mult`, `ymir`, `star_*`, `strong`) are not part of this mod. No probe: the array `offer()` returns
+*is* the visible card row, so the test is looking at the Kafra — see §34.5 for why that beat adding a writer.
+Analysis: **§34**; play-test rows in `PLAN.md` §1; `wings_test/run.sh` re-run on the v28 layer → 0 failures, and the
+built pack's own `game_data.gdc` / `kafra_walk.gdc` were re-extracted and decompiled back to the const and the gate.
+
 **2026-12-07** — **mod v27: a killed monster vanishes instead of decaying on screen (built
 `2663a435e47e73ae…`, NOT installed)** — the player's complaint about the death animation was both aesthetic
 and economic: "it blocks the eyes, really annoying, and probably costs some performance". It does both. The

@@ -14151,6 +14151,13 @@ const KAFRA_WALK_OPTS: = {
 	"golden": {"name": "Poring Dorado", "icon": "gold_coin", "color": Color(0.85, 0.6, 0.1), "desc": "Aparece un Poring Dorado con tesoro: ¡atrápalo antes de que escape!"}, 
 	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
 }
+# [MOD v28] The Kafra walk (kafra_walk.gd offer()) always prepends "emperium" and fills the rest of the row
+# from KAFRA_WALK.pool at random. MOD_KAFRA_KEEP is the whitelist that roll passes: the four below are the
+# whole offer, every walk. The three it drops - mvp_half / valk_half (a one-MVP-only HP cut, dead weight on
+# any stage without a pending MVP/Valkyria) and golden (one Poring, a race for Zeny) - stay in the dict and
+# in KAFRA_WALK.pool untouched, because mvp_raid.gd:1153 indexes them for its own HUD text; they only stop
+# being offered. Empty list = shipped behaviour back verbatim. Analysis: PATCH_SYSTEM §34.
+const MOD_KAFRA_KEEP: = ["emperium", "ymir", "sweep", "star"]
 const THOR_TIME: = 6.0
 const WIND_STEP_CD: = 0.4
 const FREYA_EVERY: = 0.25

@@ -198,6 +198,13 @@ func offer(first: = false) -> Array:
 		if id == "golden":
 			return world.runner == null or not is_instance_valid(world.runner)
 		return true)
+	# MOD v28 (PATCH_SYSTEM §34): MOD_KAFRA_KEEP is the whitelist - the blessings it does not name roll with
+	# 0%, and the ones it does are all offered, so a Kafra walk always shows the same four cards (minus any
+	# keeper a shipped condition above already excluded, e.g. ymir on a stage with no supported MVP). Pure
+	# insertion: n and pool keep their shipped definitions, so `patch --merge` sees no rewritten line.
+	if GameData.MOD_KAFRA_KEEP.size():
+		pool = pool.filter( func(id): return GameData.MOD_KAFRA_KEEP.has(id))
+		n = pool.size() + 1
 	pool.shuffle()
 	if first:
 		pool.erase("star")
