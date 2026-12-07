@@ -1461,6 +1461,24 @@ func add_card(id: String) -> bool:
 	return not was_owned
 
 
+
+# [MOD] mod-v25: the same bookkeeping for n copies at once - one dirty flag and, unlike add_card() above,
+# NO immediate flush(). A horde run collects tens of thousands of copies (the v24 probe said 40 372 rows in
+# one run) and this profile is ~1 MB, so a write per copy is tens of GB of JSON + AES per run.
+# `add_zeny()` - the hottest counter in the game - already uses the mark_dirty()-only pattern for the same
+# reason. Nothing is lost: Save._process() flushes the flag within DEBOUNCE (2 s) and _notification() flushes
+# on window close, pause, focus-out and exit, so the worst case is the last 2 s of cards - the shipped
+# exposure for zeny, ore, xp and every other hot counter.
+func add_cards(id: String, n: int) -> bool:
+	if id == "" or n <= 0:
+		return false
+	var was_owned: = has_card(id)
+	data.cards[id] = int(data.cards.get(id, 0)) + n
+	data.stats.cards_found += n
+	mark_dirty()
+	return not was_owned
+
+
 func equipped_cards() -> Array:
 	return data.card_slots.duplicate()
 

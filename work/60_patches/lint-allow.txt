@@ -85,3 +85,15 @@ const MOD_TAG: = "mod-v14 on 0.2.7 caps: clock=3.0 tower_floor=90 trap_pct=0.10 
 	if str(it.get("id", "")) == GameData.TOWER_WINGS:
 const MOD_TAG: = "mod-v21 on 0.3.0 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0"
 const MOD_TAG: = "mod-v21 on 0.3.0 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0"
+# mod-v25 (core/main.gd, horde card-pickup lag - PATCH_SYSTEM §30). World._take_card keeps its signature
+# but becomes a dispatcher; its body splits into _take_card_one (shipped, one copy) / _take_cards_batch
+# (n copies) / _probe_cards / _card_taken, and World._collect pays the expensive part once per pickup event
+# instead of once per copy. These rows are the shipped statements whose TEXT changes: a pile now takes one
+# recompute + one encrypted save write + one label (Carta: X x12) instead of one of each per copy.
+		card_label(player.position + Vector3(0, 2.2, 0), card_id)
+func give_card(h: Player, card_id: String) -> void :
+func card_label(at: Vector3, card_id: String) -> void :
+	number(at, tr("Carta: %s") % tr(GameData.CARDS[card_id].name), Color(1, 0.9, 0.4), true)
+			for i in maxi(1, int(p.get("value", 1))):
+				_take_card(str(p.id), (p.node as Node3D).position)
+						give_card(h, str(p.id))

@@ -10,6 +10,33 @@ Never delete an entry; append above.
 
 ---
 
+**2026-12-08** — **mod v25: horde card pickups - the pile is the amplifier, the save write is the cost (built
+`9b1ae93a706f5b57…`, NOT installed; supersedes v24, which *is* installed)** — play-test report: horde hitches on
+card drops, worst on pickup, "they get merged into eternal and this causes lag". Read every line on the path and
+the v24 probe from the run that lagged: `other=40357` - **40 372 card copies in a 30-minute horde run (~22/s)**,
+because `_drop_specials` re-rolls the card once per *packed* monster and `drop_rate()` carries the horde loot
+term. Per copy the game did: `Save.flush()` = `JSON.stringify` + AES write of a **1 MB** `profile.json`,
+`Player.recompute()` (250 lines), our own v17 probe file rewrite **plus a re-scan of all of `run_cards`** (~8×10⁸
+dict reads per run, growing linearly - the "worse the longer I play" half), an emote node and a damage-number
+popup; and for a merged pile, all of that in ONE frame. Fix: `_take_cards(id, n, at)` batches the whole pickup
+(one recompute, one dirty flag, one probe, one label saying `Carta: X x12`), `Save.add_cards()` **stops
+flushing** - it marks dirty like `add_zeny()` does and the existing 2 s debounce / `_notification` flush keeps it
+durable (≈40 000 encrypted 1 MB writes per run → ≤0.5/s), `run_mvp_cards` replaces the probe's re-scan, and
+`_card_stack_into()` makes a card that lands within `PICKUP_MERGE_CELL` of the same lying card join that pile
+instead of spawning a Sprite3D + beam + glow + two tweens that the 0.5 s merge pass would delete anyway. The
+merge itself is **not** loosened and `PICKUP_CAP.card` stays 12: merging later/less means more live nodes, more
+tweens and the same copies spread thinner - the opposite of a fix. Analysis + the A/B bench
+**§30**. Side finding worth remembering: the first draft of this was a `--hordefps-test cards` bench, and it
+was deleted - `updater.gd _enabled()` is false for *any* `--` user arg, so **no developer `*-test` flag can ever
+run against our mounted layer**; measurement is a runtime tap instead (`cardlag:` + `growth:` lines in
+`mod_probe_cards.txt`, read with `./play.sh --probe`). New knobs `MOD_CARD_BATCH` / `MOD_CARD_STACK` /
+`MOD_PROBE_MS`; `give_cards()` keeps one `net.send_got` **per copy** on purpose because
+`net_sync._on_got("card")` is not cosmetic - it calls `World._take_card`, so a collapsed message would short a
+co-op peer; and `_card_stack_into` only engages above `PICKUP_CAP.card`, because below it the shipped merge
+pass leaves every copy where it fell and relocating one can put it out of reach. 7 rewritten shipped lines
+listed in `lint-allow.txt`. Not touched (next suspects, see PLAN §2): `equipment.card_bag` growth
+→ `has()`/`erase()` scans, and `RunSave` serialising the whole per-copy `player.cards` array every 15 s.
+
 **2026-12-07** — **mod v24: re-applied on official 0.3.4.1 (built `498561a08e2836ec…`, NOT installed; supersedes
 v23, which was never installed)** — 26 minutes after the 0.3.4 ingest the dev pushed another **delta**
 (`patch_0.3.4.1.pck`, 83 members, **60** `.gdc`, same bridge). Two changes, both outside our 15 files: the horde

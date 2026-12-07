@@ -34,7 +34,7 @@ static var mod_choice_rolls: = 0
 # the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 # EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 const MOD_XP_MULT: = 1.5
-const MOD_TAG: = "mod-v24 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward"
+const MOD_TAG: = "mod-v25 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000"
 
 
 signal leveled_up
@@ -2829,6 +2829,21 @@ func add_stat(id: String) -> void :
 func add_card(id: String) -> String:
 	cards.append(id)
 	var slot: = equipment.add_card(id)
+	recompute()
+	return slot
+
+
+
+# [MOD] mod-v25: add_card() paid a full recompute() per copy, and a merged card pile is up to
+# PICKUP_CAP.card copies collected in one frame. Same end state (n copies in `cards`, n socket attempts,
+# the slot key of the first one that fitted), ONE recompute. See World._take_cards.
+func add_cards(id: String, n: int) -> String:
+	var slot: = ""
+	for i in maxi(0, n):
+		cards.append(id)
+		var s: = equipment.add_card(id)
+		if slot == "":
+			slot = s
 	recompute()
 	return slot
 

@@ -13343,6 +13343,26 @@ const PICKUP_MERGE_EVERY: = 0.5
 const PICKUP_MERGE_CELL: = 2.5
 
 
+# [MOD] mod-v25 horde card-pickup cost. A merged pile delivers up to PICKUP_CAP.card copies in the ONE
+# frame the player walks over it, and the shipped collector pays per copy: Player.recompute(), an encrypted
+# Save.flush() of the whole profile, a probe file rewrite + a fresh scan of run_cards, an emote node and a
+# damage-number popup. Two knobs, both pure performance - every shipped effect (N copies, N socket
+# attempts, the same probe lines, the same UI message) is preserved:
+#   MOD_CARD_BATCH - collapse the per-copy work into one call per pickup event (World._take_cards).
+#   MOD_CARD_STACK - once more than PICKUP_CAP.card copies of one id are lying around, a new copy joins a
+#                    lying pile of that id instead of spawning another Sprite3D + beam + ground glow + two
+#                    tweens. Below the cap nothing is stacked: that is the state where the 0.5 s merge pass
+#                    leaves every copy where it fell, and relocating a copy can move it out of reach.
+# GameData.set_meta("card_batch_off" / "card_stack_off", true) puts the pre-v25 path back for an A/B. There is
+# NO bench flag on purpose: `updater.gd _enabled()` returns false for ANY user argument after `--`, so a
+# --hordefps-test run would not mount this pack at all and would measure the stock 0.1.273 scripts. The
+# measurement is the runtime tap in user://mod_probe_cards.txt (`cardlag:` + `growth:` lines), which fills
+# during an ordinary play-test: see PATCH_SYSTEM §30.5.
+const MOD_CARD_BATCH: = true
+const MOD_CARD_STACK: = true
+const MOD_PROBE_MS: = 1000
+
+
 
 
 

@@ -3,13 +3,14 @@
 The ordered todo list. Completed steps do not belong here — they go to `CHANGELOG.md` (dated entry) and, if they
 taught something, to `work/60_patches/PATCH_SYSTEM.md` as a new §. Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v24 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v25 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
 
-Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `498561a08e2836ec…`), **not installed** — the live layer is the
-official `0.3.4.1` (bridge 0.3.1 + delta patch) right now, so the game plays stock. v24 = v23 re-applied onto that
+Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `9b1ae93a706f5b57…`), **not installed** — the live layer is
+still **mod v24** (`498561a08e2836ec…`), so `--status` says MODIFIED but the fix below is not in it yet. v24 = v23 re-applied onto that
 layer, and v23 = v22 onto 0.3.4: `layer_diff` found **no balance const changed** in either port, so nothing was
-retuned (analysis: `PATCH_SYSTEM.md` §29 / §29.5). This build still carries **five releases of unplayed change**: v18
-(Morroc), v19 (rarity ramp, then hand-retuned), v20 (power-drop mix), v22 (wings) and the v23 port. Read the probes
+retuned (analysis: `PATCH_SYSTEM.md` §29 / §29.5). v25 = v24 + the horde card-pickup fix (§30, PLAN §2);
+it still carries **five releases of unplayed balance change**: v18 (Morroc), v19 (rarity ramp, then
+hand-retuned), v20 (power-drop mix), v22 (wings) and the v23/v24 ports. Read the probes
 after one run (`./play.sh --probe`), then `./build.sh --deep --install`. The wings half has **no probe** — check it
 in the UI (Kafra *Equipo inicial*, the Valkyria screen, the warehouse sell) and re-run `wings_test/run.sh` after any
 edit (it now reads the layer named by `state.json`, not a hardcoded one).
@@ -21,6 +22,7 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 | **level-up rarity ramp** (§25, hand-tuned to `[0.01, 20, 47.495, 32.495]`) | `mod_probe_choices.txt` must read `weights=[0.01, 20.0, 47.495, 32.495] luk=…` at the luck ceiling: Común 0.01 %, Rara 20 %, Épica 47.5 %, **Legendaria 32.5 % ≈ 1 offer in 3.1**; Común/Rara still near-shipped at low luck | `MOD_CHOICE_W_MAX` (`player.gd:28`), ramp length `MOD_CHOICE_LUK_MAX` (`:27`, 42 eff_stat = real LUK 74) |
 | side effect of the ramp | every Legendaria also gives `all_stats: 1` (`player.gd`), so expect **~240 all-stat points per run** (v18: ~50) — the dominant power effect | split Épica/Legendaria in the last two rows above |
 | **Satan Morroc** (§24) | omen + boss in ≈7 of 10 eligible runs (Geffen-region and up, danger ≥ 5, never Endless Tower, one per run) around 5:00–6:00, then `+5 niveles` | `MOD_MORROC_SPAWN` (`game_data.gd:13775`): 1.43 → 50 %, 2.86 → always |
+| **horde card pickups** (§30, new in v25) | a horde run that collected 40 372 copies used to write the whole 1 MB profile to disk once per copy: no hitch storm on pickup, pile labels read `Carta: X  xN`, `mod_probe_cards.txt` shows the new `growth:` line and a `total=` that still matches what you picked up | nothing to retune - if it still hitches, read the new `cardlag:` line first (PLAN §2, and §30.5: a `--…-test` flag never runs our layer) |
 | **MVP cards** (§23) | `mod_probe_cards.txt` counts real pickups: expected ~17/run at `2.4` (was ~7); during a featured/horde window the roll still saturates at 1.0 (§27.1c) | `MOD_MVP_CARD_MULT` (`game_data.gd:13765`) |
 | **altar mix** (§27.3) | useful altars 86 % of spawns (Emperium ≈1 in 5); `freyr`/`ullr` appear at their shipped weight on purpose; `eir`/`skadi`/`vidarr` need Temple tier 3/3/5 | `MOD_ALTAR_W` (`game_data.gd:12150`) — read inside `Temple.weight()`, which ships in the **bridge** now |
 | **Star Crumb** | at `MOD_CRUMB_MULT 1.25` crumbs should be ≈+25 % over shipped, incl. the Golden Poring source | `main.gd:303` |
@@ -33,13 +35,40 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 
 If a probe file is missing, the mod is not mounted (that is what `--status` and `--layer game_data.gdc` are for).
 
-## 2. Runtime acceptance test of the base-pack write path *(still pending, needs a human)*
+## 2. Horde card-pickup lag — confirm the fix, then the two remaining suspects *(human play-test + maybe a new mod)*
+
+**§30 says the cost was per copy** (`Save.flush()` of a 1 MB profile, `Player.recompute()`, our probe's
+re-scan of `run_cards`, one popup each) and v25 makes it per pickup event. Confirm it, then decide whether the
+tail is worth another release:
+
+1. **Install v25 and play one ordinary horde run** (no arguments - see §30.5 for why a `--…-test` flag can
+   never reach our layer), then `./play.sh --probe` and read the two new lines of `mod_probe_cards.txt`:
+   `cardlag: events=… copies=… flushes_not_done=… drops_stacked=… collect=… ms collect_worst=… ms` and
+   `growth: player.cards=… equipment.card_bag=…`. `flushes_not_done` is the encrypted 1 MB profile writes the
+   run no longer does; `collect_worst` is the worst frame we still pay. `./build.sh --restore` puts the
+   official pack back in the mount (`--status` will say OFFICIAL) if a same-length official horde run is wanted
+   as the `cards this run:` baseline.
+2. **Did the shape change?** Two distinct symptoms to separate out: the stutter that grows with run length
+   (that was the probe re-scanning `run_cards` - gone now) and the per-kill hitch (that was the per-copy
+   `Save.flush()` and the drop FX - gone now). If one survives while `collect_worst` stays small, it is a
+   different cost - go to 3/4.
+3. **Suspect: `equipment.card_bag` is an `Array[String]` scanned per socketed copy.** `Player.add_card` →
+   `_auto_socket_card` → `socket()` → `card_bag.has(card)` + `card_bag.erase(card)` — two O(bag) walks while any
+   item socket is free, and the bag holds every copy that did not fit (~copy count in a horde run). Fix would be
+   a count dictionary instead of a list, which touches the card UI and the run save format: **a design decision,
+   not a port** - measure first (2), do not pre-optimise.
+4. **Suspect: `RunSave.hero_snapshot()` serialises `Array(p.cards)`** - the whole per-copy list (~40 k strings)
+   every `RunSave.EVERY = 15` s into `user://profile.run`, encrypted. A fixed 15 s stall that grows with the
+   run; the resume file is a list of card ids, which could be `{"id": n}` pairs instead. Same rule as 3: only if
+   the bench/play-test says it is visible.
+
+## 3. Runtime acceptance test of the base-pack write path *(still pending, needs a human)*
 
 `work/50_roundtrip/launch_test/MidgardSurvivorsRT/` → `./MidgardSurvivorsRT.x86_64 -- --disable-updater`.
 Look for `[RT-TEST]` in a bottom-centre loading tip (`menus.gd:3614`, ~1 tip in 16). Deterministic capture:
 `-- --tips-test /tmp/rt_shots --last`. See `launch_test/RUN.txt`.
 
-## 3. Known gaps / never-needed-yet
+## 4. Known gaps / never-needed-yet
 
 1. **Project-setting edits have no GDRE path** (`--pck-version` max = format 2, and `project.binary`/ECFG cannot be
    regenerated). If ever needed: `godot --headless --export-pack` against `30_recovered` (needs authored
@@ -59,7 +88,7 @@ Look for `[RT-TEST]` in a bottom-centre loading tip (`menus.gd:3614`, ~1 tip in 
    feeds `roll()` and is *not* covered by `MOD_CHOICE_W*` or the gacha odds knob. Same pattern as `Temple.weight()`:
    if they ever need tuning, re-read that table through a `MOD_*` map (§29.4).
 
-## 4. Hygiene (do these continuously, they are the reason the docs stay readable)
+## 5. Hygiene (do these continuously, they are the reason the docs stay readable)
 
 * New finding → a § in `PATCH_SYSTEM.md`; new event → a dated line in `CHANGELOG.md`; new intent → a bullet here.
   `AGENTS.md` only ever holds procedure.
