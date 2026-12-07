@@ -6,7 +6,9 @@ taught something, to `work/60_patches/PATCH_SYSTEM.md` as a new §. Procedure li
 ## 1. Play-test mod v25 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
 
 Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `9b1ae93a706f5b57…`), **not installed** — the live layer is
-still **mod v24** (`498561a08e2836ec…`), so `--status` says MODIFIED but the fix below is not in it yet. v24 = v23 re-applied onto that
+still **mod v24** (`498561a08e2836ec…`), so `--status` says MODIFIED but the fix below is not in it yet.
+Since 2026-12-08 the save lives in `<repo>/saves/…` (HDD) and `play.sh` archives it before every launch
+(§31) — the first launch is therefore also the first backup; check `saves/backup/` once. v24 = v23 re-applied onto that
 layer, and v23 = v22 onto 0.3.4: `layer_diff` found **no balance const changed** in either port, so nothing was
 retuned (analysis: `PATCH_SYSTEM.md` §29 / §29.5). v25 = v24 + the horde card-pickup fix (§30, PLAN §2);
 it still carries **five releases of unplayed balance change**: v18 (Morroc), v19 (rarity ramp, then
@@ -17,6 +19,7 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 
 | Check | Expected | Retune at |
 | --- | --- | --- |
+| **first backup exists** | after the next launch, `saves/backup/<stamp>-pre.tar` (~18 MB) and, on a clean exit, `-post.tar`; `./work/60_patches/savedir.sh status` lists them (§31) | `--no-backup`, `--backups=N`, `--backup-dir=DIR` |
 | **mount first** | `./play.sh --status` says `MODIFIED` for `patch_0.3.4.1.pck` once installed; a probe file missing = the mod is not mounted | `./play.sh --layer game_data.gdc` |
 | **power-drop mix** (§26, §29.2) | `user://mod_probe_power.txt` ≈ 49 % Bubble Gum / 49 % Berserk Potion / 1 % Frozen Rose / 1 % Token of Siegfried. **v23 difference:** the dev deleted the `* drop` term from the non-elite roll, so with `MOD_POWER_RATE 1.0` the cadence is now *independent of drop rate* (~1 per 606 kills at 0 drop rate, and the same for drop-rate builds — v22 gave them more) | mix `MOD_POWER_W` (`game_data.gd:13820`), cadence `MOD_POWER_RATE` (`:13826`) |
 | **level-up rarity ramp** (§25, hand-tuned to `[0.01, 20, 47.495, 32.495]`) | `mod_probe_choices.txt` must read `weights=[0.01, 20.0, 47.495, 32.495] luk=…` at the luck ceiling: Común 0.01 %, Rara 20 %, Épica 47.5 %, **Legendaria 32.5 % ≈ 1 offer in 3.1**; Común/Rara still near-shipped at low luck | `MOD_CHOICE_W_MAX` (`player.gd:28`), ramp length `MOD_CHOICE_LUK_MAX` (`:27`, 42 eff_stat = real LUK 74) |
@@ -95,3 +98,9 @@ Look for `[RT-TEST]` in a bottom-centre loading tip (`menus.gd:3614`, ~1 tip in 
 * After a delegated task that touches `work/`: `git status --porcelain | wc -l` must be 0 and
   `git diff --stat v<ver>-decompiled -- work/60_patches/effective_<ver> | tail -1` must be the whole mod.
 * Between releases: `git log --oneline | head -1` and `./play.sh --status` should agree on what is installed.
+* `work/60_patches/.env_nojq.sh` is an **unreferenced 2026-11-25 copy of `layer_env.sh`** that still resolves
+  `PATCHES` to the SSD path. Nothing sources it (verified 2026-12-08). Delete it, or leave it and never
+  source it — two sources of truth for the layer path is how §22-era bugs happen.
+* Anything that touches the game's `user://`: ask `layer_env.sh` (`$USER_DIR`, `$PATCHES`), never
+  `${XDG_DATA_HOME:-$HOME/.local/share}` inline — the save now lives in `<repo>/saves` (§31) and
+  `play.sh --isolate` overrides the variable anyway.

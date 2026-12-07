@@ -25,7 +25,20 @@ BYTECODE="${BYTECODE:-4.5.0-stable}"                      # == bytecode revision
 KEEP_MAX="${KEEP_MAX:-67108864}"                          # orig/ only stores packs we could rebuild from:
 #  a 228 MB bridge is not worth 228 MB of our last 6 GB — its durable artifact is the tagged decompile.
 APP="Midgard Survivors"
-PATCHES="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP/patches"
+# USER DIR — where the game's user:// lives. `savedir.sh out` moves it to <root>/saves (the HDD) and puts
+# back a `patches` SYMLINK on the SSD, because Godot mounts the 422 MB pack layer and reads members from
+# it lazily during play: that has to stay on fast media. An explicit XDG_DATA_HOME always wins (--isolate
+# depends on setting it) and if the relocated directory is absent nothing changes at all.
+# Why the whole DIRECTORY and not one symlink per file: Save.flush() renames profile.tmp ONTO
+# profile.json (and profile.json onto profile.bak.json), and _start_memlog() renames memlog.csv onto
+# memlog_prev.csv — rename() replaces a symlink instead of following it, so per-file links disappear on
+# the first save. PATCH_SYSTEM §31.
+SAVES_DIR="${SAVES_DIR:-$ROOT/saves}"
+if [ -z "${XDG_DATA_HOME:-}" ] && [ -d "$SAVES_DIR/godot/app_userdata/$APP" ]; then
+  export XDG_DATA_HOME="$SAVES_DIR"
+fi
+USER_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP"
+PATCHES="$USER_DIR/patches"
 STATE="$PATCHES/state.json"
 BASE_LAYER="$WORK/25_scripts"                             # decompiled retail pack (0.1.273)
 BRIDGE_LAYER="$W/scripts_full_0.2.0"                      # decompiled bridge

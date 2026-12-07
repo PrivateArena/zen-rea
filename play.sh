@@ -22,6 +22,11 @@
 #   ./play.sh --dir DIR                launch a staged game dir instead of the retail one
 #   ./play.sh --isolate              sandbox user:// into work/70_play_userdata (fresh saves,
 #                                    mounts work/60_patches/out/*.pck if a mod pack was built)
+#   ./play.sh --saves[=DIR]          user:// lives in <repo>/saves (the HDD) - or in DIR; the inverse of
+#                                    --no-saves, which forces the OS default back. Run
+#                                    work/60_patches/savedir.sh out to create it (PATCH_SYSTEM §31)
+#   ./play.sh --no-backup            skip the save archive that is normally taken before launch and
+#                                    after a clean exit (also: --backups=N, --all-backups, --backup-dir=DIR)
 #   ./play.sh --dry-run              print the command instead of running it
 #   ./play.sh --godot --rendering-driver --opengl3 ...      engine args (before --)
 #   ./play.sh --user --tips-test --/tmp/shots ...           user args (after --) = PATCHES OFF
@@ -33,8 +38,30 @@ WORK="$ROOT/work"
 LISTINGS="$WORK/logs"
 
 APP="Midgard Survivors"
-PATCHES="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP/patches"
-STATE="$PATCHES/state.json"
+# USER DIR / PATCHES / STATE come from layer_env.sh (one source of truth with the rest of the pipeline),
+# which also points XDG_DATA_HOME at <repo>/saves when that relocated dir exists.
+
+# --- data-dir pre-pass ----------------------------------------------------------------------
+# --saves / --no-saves decide where user:// is, and layer_env.sh derives every path from it AT SOURCE
+# TIME - so they are read here, before it is sourced. The main loop below skips them.
+SAVES="" NO_SAVES=0
+for a in "$@"; do
+  case "$a" in
+    --saves=*)      SAVES="${a#*=}" ;;
+    --saves)        SAVES="$ROOT/saves" ;;
+    --no-saves)     NO_SAVES=1 ;;
+  esac
+done
+if [ "$NO_SAVES" = 1 ]; then
+  export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+elif [ -n "$SAVES" ]; then
+  SAVES_ABS="$(cd "$SAVES" 2>/dev/null && pwd)"
+  [ -n "$SAVES_ABS" ] || { echo "play.sh: --saves: no such directory: $SAVES" >&2; exit 2; }
+  export SAVES_DIR="$SAVES_ABS" XDG_DATA_HOME="$SAVES_ABS"
+fi
+# where the save archives go (a directory of our own, NOT inside user://: it must survive a wiped user dir)
+SAVES_DIR="${SAVES_DIR:-$ROOT/saves}"
+BACKUP_DIR_DEFAULT="${SAVES_DIR}/backup"
 
 # One source of truth for the layer model: the same helpers the ingest/build pipeline uses.
 LAYER_W="$ROOT/work/60_patches"
@@ -59,6 +86,7 @@ SHA_PATCH="680b5dfd9cdc7290552c7e2b62057002ec0902a4573afb45ff74633e7af31b66"
 
 MODE=launch DIR="$GAME_DIR" ISOLATE=0 VERIFY=0 LAYER="" DRY=0
 ENGINE_ARGS=() USER_ARGS=()
+BACKUP=1 BACKUP_KEEP=14 BACKUP_DIR="$BACKUP_DIR_DEFAULT"
 while [ $# -gt 0 ]; do
   case "$1" in
     -s|--status)  MODE=status; shift ;;
@@ -68,6 +96,11 @@ while [ $# -gt 0 ]; do
     -d|--dir)     DIR="${2:?--dir needs a path}"; shift 2 ;;
     -i|--isolate) ISOLATE=1; shift ;;
     -n|--dry-run) DRY=1; shift ;;
+    --saves|--no-saves|--saves=*) shift ;;          # consumed by the pre-pass above
+    --no-backup)  BACKUP=0; shift ;;
+    --all-backups) BACKUP_KEEP=0; shift ;;           # 0 = keep everything
+    --backups=*)  BACKUP_KEEP="${1#*=}"; shift ;;
+    --backup-dir=*) BACKUP_DIR="${1#*=}"; shift ;;
     --godot)      shift; [ $# -gt 0 ] && { ENGINE_ARGS+=("$1"); shift; } ;;
     --user)       shift; [ $# -gt 0 ] && { USER_ARGS+=("$1"); shift; } ;;
     -h|--help)    layer_usage; exit 0 ;;
@@ -117,7 +150,8 @@ do_status() {
   mb=$(( $(stat -c %s "$base_pck" 2>/dev/null || echo 0) / 1048576 ))
   echo "GAME DIR      $DIR"
   echo "  base pack   ${base_pck##*/}  ${mb} MB"
-  echo "USER DIR      ${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP"
+  echo "USER DIR      $USER_DIR$( [ "$USER_DIR" = "$HOME/.local/share/godot/app_userdata/$APP" ] || echo "   (relocated: $([ -L "$PATCHES" ] && echo 'patches -> SSD symlink' || echo 'patches is a REAL directory here') )" )"
+  echo "  save backup   $BACKUP_DIR  (keep $([ "$BACKUP_KEEP" = 0 ] && echo all || echo "$BACKUP_KEEP"), $([ "$BACKUP" = 1 ] && echo on || echo off) - taken before launch + after a clean exit)"
   if [ -f "$STATE" ]; then
     local kind file lv
     echo "  state.json  $(tr -d '\t\n' < "$STATE")"
@@ -161,7 +195,7 @@ do_status() {
 # first mechanics hit, first tower hazard) and print MODPROBE lines, which Godot also tees into
 # user://logs/godot.log. Comparing their timestamps with the pack tells you whether a NEW build ran.
 do_probe() {
-  local u="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP" f newest=0 stamp
+  local u="$USER_DIR" f newest=0 stamp
   hr; echo "  probe files (written by the modded scripts from inside the game):"
   for f in "$u"/mod_probe_*.txt; do
     [ -e "$f" ] || continue
@@ -189,7 +223,7 @@ do_probe() {
 }
 
 probe_summary() {
-  local u="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/$APP" f n=0
+  local u="$USER_DIR" f n=0
   for f in "$u"/mod_probe_*.txt; do [ -e "$f" ] && n=$((n + 1)); done
   hr
   if [ "$n" = 0 ]; then
@@ -199,9 +233,50 @@ probe_summary() {
   fi
 }
 
+# --- save backup ----------------------------------------------------------------------------
+# WHY BEFORE THE LAUNCH: a copy taken while the game runs can be torn - Save.flush() writes
+# user://profile.tmp and renames it ONTO profile.json (save.gd:845) after renaming the previous
+# profile.json onto profile.bak.json (:843), and _start_memlog() renames memlog.csv (main.gd:3402).
+# Pre-launch nothing has the files open, so that archive is always consistent; a second one after a
+# clean exit gives the freshest state. A crash leaves you the pre-launch copy, which is the point.
+# The whole user dir is archived EXCEPT the caches and the mount layer: patches/ is 403 MB of read-only
+# packs, shader_cache/ is 107 MB of compiled GLES3 shaders, native/ and logs/ are regenerable, *.tmp is a
+# half-written save. After the relocation those are symlinks anyway (savedir.sh), but excluding them keeps
+# the archive ~12 MB when everything still lives on the SSD.
+# They live OUTSIDE user:// on purpose: a wiped or corrupted user dir must not take the backups with it.
+do_backup() {
+  local tag="$1" parent="$(dirname "$USER_DIR")" name="${USER_DIR##*/}" out stamp sz n trc=0
+  [ "$BACKUP" = 1 ] || return 0
+  [ "$ISOLATE" = 1 ] && return 0                       # a sandbox profile is not worth archiving
+  [ -d "$USER_DIR" ] || { echo "  backup: no user dir at $USER_DIR - skipped"; return 0; }
+  if [ "$DRY" = 1 ]; then
+    echo "  backup: (--dry-run) would archive $USER_DIR -> $BACKUP_DIR"
+    return 0
+  fi
+  mkdir -p "$BACKUP_DIR" || { echo "  backup: cannot write $BACKUP_DIR - skipped"; return 0; }
+  stamp=$(LC_ALL=C date -u +%Y%m%dT%H%M%SZ)             # LC_ALL=C: the locale can print Buddhist years
+  out="$BACKUP_DIR/${stamp}-${tag}.tar"
+  tar -C "$parent" --ignore-failed-read --warning=no-file-changed \
+      --exclude="$name/patches" --exclude="$name/shader_cache" --exclude="$name/vulkan" \
+      --exclude="$name/native" --exclude="$name/logs" \
+      --exclude="*.tmp" --exclude="*.rej" -cf "$out" "$name" 2>/dev/null
+  trc=$?                                                 # 0 clean, 1 "some file changed", >=2 fatal
+  if [ ! -s "$out" ] || [ "$trc" -gt 1 ]; then
+    echo "  backup: FAILED (tar exit $trc, nothing usable in ${out##*/})"; rm -f "$out"; return 1
+  fi
+  [ "$trc" = 1 ] && echo "  backup: note - a file changed while it was read (another instance running?)"
+  sz=$(( $(stat -c %s "$out") / 1024 ))
+  n=$(ls -1 "$BACKUP_DIR"/*.tar 2>/dev/null | wc -l)
+  if [ "$BACKUP_KEEP" != 0 ]; then                      # rotate, newest first; 0 = keep everything
+    ls -1t "$BACKUP_DIR"/*.tar 2>/dev/null | tail -n "+$((BACKUP_KEEP + 1))" | xargs -r rm -f --
+    n=$(ls -1 "$BACKUP_DIR"/*.tar 2>/dev/null | wc -l)
+  fi
+  echo "  backup: ${out##*/}  ${sz} KB   ($n kept in ${BACKUP_DIR#$ROOT/})"
+}
+
 # --- run ------------------------------------------------------------------------------------
 do_launch() {
-  local exe env_prefix=()
+  local exe env_prefix=() rc=0
   exe=$(cd "$DIR" && ls *.x86_64 2>/dev/null | head -1)
   [ -n "$exe" ] || { echo "play.sh: no .x86_64 binary in $DIR" >&2; exit 1; }
   if [ "$ISOLATE" = 1 ]; then
@@ -229,13 +304,17 @@ do_launch() {
     echo "  !! you will be running stock 0.1.273 content, not $VER"
   fi
   hr; echo "  exec: ${env_prefix[*]:-} $DIR/$exe ${ENGINE_ARGS[*]:-} ${USER_ARGS[*]:+-- ${USER_ARGS[*]:-}}"
-  if [ "$DRY" = 1 ]; then echo "  (--dry-run: nothing executed)"; exit 0; fi
+  if [ "$DRY" = 1 ]; then do_backup pre; echo "  (--dry-run: nothing executed)"; exit 0; fi
+  do_backup pre
   cd "$DIR" || exit 1
   if [ ${#env_prefix[@]} -gt 0 ]; then
-    "${env_prefix[@]}" "./$exe" "${ENGINE_ARGS[@]}" ${USER_ARGS[@]:+-- "${USER_ARGS[@]}"}
+    "${env_prefix[@]}" "./$exe" "${ENGINE_ARGS[@]}" ${USER_ARGS[@]:+-- "${USER_ARGS[@]}"} && rc=0 || rc=$?
   else
-    "./$exe" "${ENGINE_ARGS[@]}" ${USER_ARGS[@]:+-- "${USER_ARGS[@]}"}
+    "./$exe" "${ENGINE_ARGS[@]}" ${USER_ARGS[@]:+-- "${USER_ARGS[@]}"} && rc=0 || rc=$?
   fi
+  # a clean exit gets a second, fresher archive; a crash leaves the pre-launch one alone
+  [ "$rc" = 0 ] && do_backup post
+  return "$rc"
 }
 
 case "$MODE" in

@@ -10,6 +10,27 @@ Never delete an entry; append above.
 
 ---
 
+**2026-12-08** — **the save moved to the HDD, and `play.sh` now archives it before every launch (no pack
+change)** — follow-up to v25: 42 GB of profile writes per horde run was the developer's `Save.flush()` per
+card copy (§30), so the 19 MB of hand-made progress now lives in `<repo>/saves/godot/app_userdata/Midgard
+Survivors/` on `/dev/sdb3` instead of `~/.local/share` on the nvme. Done by
+`work/60_patches/savedir.sh out|back|status`, which moves the data and puts back **directory** links for
+`patches` (403 MB the game reads lazily), `shader_cache` (107 MB of compiled GLES3 shaders), `vulkan`,
+`native` and `logs`. **Per-file symlinks were the idea and are wrong**: `Save.flush()` renames
+`profile.tmp → profile.json` and `profile.json → profile.bak.json` (`save.gd:843/:845`) and
+`_start_memlog()` renames `memlog.csv` (`main.gd:3402`) — POSIX `rename()` replaces the final symlink
+instead of following it, so one save would have turned every link back into a file on the SSD and left a
+frozen copy on the HDD. `layer_env.sh` now exports `XDG_DATA_HOME=<repo>/saves` when that directory exists,
+so `play.sh`, `build.sh`, `update.sh`, `mod_apply.sh`, `--probe` and `--layer` all follow it with no flag
+(verified: `--status` reads `state.json` through the link, `--probe` reads the probes off the HDD,
+`mod_apply.sh --check` still 0/0/0); an explicit `XDG_DATA_HOME` wins, so `--isolate` is unchanged.
+`play.sh` gained `--saves[=DIR]` / `--no-saves` (pre-pass, because every path is derived at source time) and
+`--no-backup` / `--backups=N` / `--backup-dir=DIR`; the archive is taken **pre-launch** (nothing holds the
+files — a copy taken mid-`flush()` can catch the tmp/rename swap) and again after a clean exit, excluding
+the caches and the packs: 18 MB, 14 kept. Analysis: **§31**. Note for anyone tempted to reuse it:
+`work/60_patches/.env_nojq.sh` is an unreferenced 2026-11-25 copy of `layer_env.sh` and still points at the
+SSD path.
+
 **2026-12-08** — **mod v25: horde card pickups - the pile is the amplifier, the save write is the cost (built
 `9b1ae93a706f5b57…`, NOT installed; supersedes v24, which *is* installed)** — play-test report: horde hitches on
 card drops, worst on pickup, "they get merged into eternal and this causes lag". Read every line on the path and

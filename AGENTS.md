@@ -64,11 +64,12 @@ telemetry/leaderboard/cloud-save/update-manifest only. Consequence: `Rizin/Cutte
 | `work/10_evidence/` | 2 REA inventory bundles (45 MB each) |
 | `work/25_scripts/` | scripts-only recovery of the retail base — the fast place to grep/read 0.1.273 GDScript |
 | `work/30_recovered/` | full recovered project, 2.0 GB, 26 746 files (read-only study tree) |
-| `work/60_patches/` | **the live patch layer + all mod work.** `effective_<ver>/` = the `.gd` tree the game really runs (git-tracked source; newest = `effective_0.3.4.1`, 236 `.gd`; older ones kept as history). `update.sh` / `layer_sync.sh` / `layer_diff.sh` / `mod_apply.sh` / `layer_env.sh` = the pipeline above. `build.sh` = compile → pack → verify → install; `play.sh` (repo root) = launch/status/shadow probe. `PATCH_SYSTEM.md`, `lint-allow.txt`, `mod-<ver>.patch` + `mod-latest.patch`, `out/` = builds, `orig/` = **the only pristine official packs** (patch packs only — a bridge over `KEEP_MAX` is recorded by sha256, §29.1), `work/logs/layer-hashes-<ver>.txt` + `layer-manifest-<ver>.tsv` = provenance of a mount set |
+| `work/60_patches/` | **the live patch layer + all mod work.** `effective_<ver>/` = the `.gd` tree the game really runs (git-tracked source; newest = `effective_0.3.4.1`, 236 `.gd`; older ones kept as history). `update.sh` / `layer_sync.sh` / `layer_diff.sh` / `mod_apply.sh` / `layer_env.sh` = the pipeline above. `build.sh` = compile → pack → verify → install; `play.sh` (repo root) = launch/status/shadow probe/save backup; `savedir.sh` = move the game's `user://` saves to `saves/` on the HDD and back (§31). `PATCH_SYSTEM.md`, `lint-allow.txt`, `mod-<ver>.patch` + `mod-latest.patch`, `out/` = builds, `orig/` = **the only pristine official packs** (patch packs only — a bridge over `KEEP_MAX` is recorded by sha256, §29.1), `work/logs/layer-hashes-<ver>.txt` + `layer-manifest-<ver>.tsv` = provenance of a mount set |
+| `saves/` | **the game's `user://` directory, relocated here from `~/.local/share` (§31)** — `godot/app_userdata/Midgard Survivors/` holds `profile.json`/`.bak`/`.builds`, `save_snapshots/`, `notes_cache.json`, settings and the `mod_probe_*.txt`; `patches`/`shader_cache`/`vulkan`/`native`/`logs` are **directory** symlinks back to the SSD (a *file* symlink would be destroyed by the game's `rename()`s). `backup/` = the tar `play.sh` writes before each launch (14 kept, ~18 MB each). Git-ignored by the repo's root `/*` rule; managed by `work/60_patches/savedir.sh`, followed automatically by every tool via `layer_env.sh` |
 | `work/50_roundtrip/` | write-path sandbox; `REPORT.md` = the verified patch recipe; `launch_test/` = ready-to-run fixture |
 | `work/logs/` | `pck-files.txt`, `verify.baseline.json`, per-run logs, the measured-odds probes (`choice_odds_v19/`, `power_mix/`, `altar_odds/`, `emp_cadence/`) |
 
-Key numbers: env 830 MB on nvme; `work` 3.5 GB on `/media/jang/free` (**5.2 GB free** — the 0.3.4 ingest cost ~110
+Key numbers: env 830 MB on nvme; `work` 3.5 GB + `saves` 18 MB on `/media/jang/free` (**5.1 GB free** — the 0.3.4 ingest cost ~110
 MB, because a *delta* patch is cheap (20 MB `orig/` copy + ~11 MB raw/decompile) while a 383 MiB bridge is never
 copied to `orig/` (`KEEP_MAX`) and never extracted beyond its `.gdc`s; old `raw_*`/`scripts_*` dirs are regenerable
 and are the first thing to delete if an ingest runs out of room, and `out/patch_0.3.0.pck` (188 MB, superseded by
@@ -83,7 +84,13 @@ v23, never installed) is the biggest single reclaimable file); `verify.sh` full 
 ./play.sh --layer game_data.gdc # which pack owns a member (layer shadow audit)
 ./play.sh --probe               # the user://mod_probe_*.txt files the mod writes
 ./play.sh --isolate --dry-run   # sandboxed user:// in work/70_play_userdata, mounts work/60_patches/out/*.pck
+./play.sh --no-backup           # skip the pre-launch save archive (default: on, 14 kept in saves/backup)
+cd work/60_patches && ./savedir.sh status   # where user:// lives now, sizes, links, newest backups
 ```
+
+`user://` lives in `saves/` on the HDD (§31) — `layer_env.sh` points `XDG_DATA_HOME` there when that
+directory exists, so every tool follows it and `--isolate` still wins. `savedir.sh out|back` moves it; never
+symlink an individual save file (the game `rename()`s onto those paths and would replace the link).
 
 `play.sh` exists because **any argument after `--` disables the updater and both patch mounts**
 (`updater.gd _enabled()`), i.e. `-- --disable-updater` / `-- --tips-test …` runs stock 0.1.273 — that is why the

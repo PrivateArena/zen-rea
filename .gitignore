@@ -4,6 +4,10 @@
 # stays small enough for GitHub. Regenerate the big trees with the commands in work/README.md.
 #
 # Pattern order matters: default-deny at the top, then explicit re-inclusions.
+#
+# /saves/ (added 2026-12-08) is the game's relocated user:// directory plus play.sh's save archives - the
+# root `/*` deny rule below keeps both out of the repo, exactly like work/. Never re-include it: it holds
+# real progress, and saves/backup/ is a rolling archive you do not want in history. See PATCH_SYSTEM §31.
 
 /*
 !/.gitignore
@@ -33,6 +37,7 @@
 !/work/60_patches/layer_diff.sh
 !/work/60_patches/mod_apply.sh
 !/work/60_patches/layer_env.sh
+!/work/60_patches/savedir.sh
 !/work/60_patches/lint-allow.txt
 !/work/60_patches/mod-latest.patch
 !/work/60_patches/effective_0.3.4/
