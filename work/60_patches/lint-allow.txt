@@ -69,6 +69,10 @@ const MOD_TAG: = "mod-v14 on 0.2.7 caps: clock=3.0 tower_floor=90 trap_pct=0.10 
 			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.POWER_DROPS.keys().pick_random())
 		for id in GameData.POWER_DROPS:
 			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult * drop):
+# mod-v23 on 0.3.4 (core/main.gd _drop_specials): the dev deleted the `* drop` term from the same roll -
+# drop_rate() no longer lifts non-elite power drops - and the knob follows, so this is the line the diff
+# removes in the 0.3.4 layer (the row above stays for effective_0.2.7/0.3.0).
+			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult):
 				_drop_power(e.position + Vector3(0.6, 0, -0.4), id)
 				break
 		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())

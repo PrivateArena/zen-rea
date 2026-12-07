@@ -1,6 +1,41 @@
 class_name Player
 extends Node3D
 
+# [MOD] Ceiling for "Mechanics" damage - the damage-report row that groups every pierce hit with no
+# enemy behind it (hell rain, meteors, heralds, shadow-MVP mechanics, storm, Niflheim fog, Marca del
+# Apocalipsis, corrupt burst, tower hazards). Those hits scale with OUR max HP and skip armour, VIT,
+# Guard at full rate and the "Aguanta" one-hit save, so at ~1M HP a meteor landed 514k (0.18 pct x 3.0
+# stillness stack). See work/60_patches/PATCH_SYSTEM.md §7/§11.
+const MOD_MECH_PCT_CAP: = 0.15
+# hits bigger than 4x max HP are the game's own executions (main.gd tour/debug kills use 1e9..1e12)
+const MOD_MECH_EXECUTE_OVER: = 4.0
+static var mod_mech_hits: = 0
+static var mod_mech_capped: = 0
+static var mod_mech_saved: = 0.0
+static var mod_mech_worst: = 0.0
+# [MOD] Level-up rarity weights AT 0 LUCK, replacing GameData.CHOICE_RARITY w = [70, 22, 7, 1] (sum
+# 100 -> a Legendaria offer is 1.0% at 0 luck, 2.7% at the shipped luck ceiling). Probabilities are
+# w[i]/sum(w), so these give 52% / 27% / 15% / 6.0% = 6x the shipped legendary rate. steps (levels
+# granted) and the all_stats bonus still come from the shipped table.
+const MOD_CHOICE_W: = [52.0, 27.0, 15.0, 6.0]
+# [MOD] ...and the profile at the TOP of the luck ramp: the two arrays are blended linearly in
+# eff_stat("luk"), so luck carries Común 52% -> 0.01% and Rara 27% -> 20%, and the remaining 79.995%
+# splits 47.495% Épica / 32.495% Legendaria (one Legendaria offer every ~3.1; retune by moving rows).
+# MOD_CHOICE_LUK_MAX 42.0 is the shipped saturation point (shipped cap (70-20)/CHOICE_LUK_SHIFT 1.2 =
+# 41.7), so the same luck that used to max out the vanilla shift now completes the whole ramp; past it
+# the profile is fixed. eff_stat 42 == a real LUK of 74 (MAX_STAT 10, then OVERSTAT_EFF 0.5).
+const MOD_CHOICE_LUK_MAX: = 42.0
+const MOD_CHOICE_W_MAX: = [0.01, 20.0, 47.495, 32.495]
+static var mod_choice_n: = [0, 0, 0, 0]
+static var mod_choice_rolls: = 0
+# [MOD] Flat run-XP multiplier. Every point of run XP enters through add_xp below (kill gems, co-op
+# shares, tower, net pickups), so this is the one global knob. The curve is need(L) =
+# int((4+5(L-1)+1.2(L-1)^1.6)(1+(L-1)/40)) ~ L^2.6, so XP^0.29 = level: x1.5 XP is ~+56 levels at
+# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
+# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
+const MOD_XP_MULT: = 1.5
+const MOD_TAG: = "mod-v23 on 0.3.4 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward"
+
 
 signal leveled_up
 signal died
@@ -6607,6 +6642,29 @@ func _take_damage(amount: float, world: World, from: Enemy = null, pierce: = fal
 		return
 
 
+	# [MOD] apply the ceiling after all mitigation, before shields absorb, so the number the meter and
+	# the run log show is the one that can actually kill. The probe reports every mechanics hit at first
+	# and then every 8th, with running totals, so the file also proves the cap is engaging (or that the
+	# hits were already below it).
+	if pierce and from == null and amount < max_hp * MOD_MECH_EXECUTE_OVER:
+		var raw: = amount
+		var ceiling: = max_hp * MOD_MECH_PCT_CAP
+		if raw > ceiling:
+			mod_mech_capped += 1
+			mod_mech_saved += raw - ceiling
+			mod_mech_worst = maxf(mod_mech_worst, raw)
+			amount = ceiling
+		mod_mech_hits += 1
+		if mod_mech_hits == 1 or mod_mech_hits % 8 == 0:
+			print("MODPROBE %s mechanics hit #%d '%s': %.0f -> %.0f of max_hp %.0f (was %.2f, cap %.2f) | capped %d, avoided %.0f" % [
+				MOD_TAG, mod_mech_hits, what, raw, amount, max_hp, raw / max_hp, MOD_MECH_PCT_CAP, mod_mech_capped, 
+				mod_mech_saved])
+			var mf: = FileAccess.open("user://mod_probe_player.txt", FileAccess.WRITE)
+			if mf != null:
+				mf.store_string("%s\nhits=%d\ncapped=%d\navoided_total=%.0f\nworst_hit=%.0f (%.2f of max_hp)\nlast_label=%s\nlast_hit=%.0f -> %.0f\nmax_hp=%.0f\npid=%d\nat=%s\n" % [
+					MOD_TAG, mod_mech_hits, mod_mech_capped, mod_mech_saved, mod_mech_worst, mod_mech_worst / max_hp,
+					what, raw, amount, max_hp, OS.get_process_id(), Time.get_datetime_string_from_system()])
+				mf.close()
 	if not touch and not hazard and effects.has("hit_shield") and world.clock >= _gryphon_at:
 
 		_gryphon_at = world.clock + GameData.GRYPHON_GUARD_CD
@@ -8795,6 +8853,7 @@ func unpicked_levels() -> int:
 
 func add_xp(amount: float) -> void :
 	amount *= pace_xp
+	amount *= MOD_XP_MULT
 	xp_gained += amount * xp_mult
 	xp += amount * xp_mult
 	var lv0: = level
@@ -8977,10 +9036,23 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
 	var w: Array[float] = []
 	for t in table:
 		w.append(float(t.w))
-	var shift: = minf(w[0] - 20.0, GameData.CHOICE_LUK_SHIFT * eff_stat("luk"))
-	w[0] -= shift
-	for i in range(1, w.size()):
-		w[i] += shift * w[i] / 30.0
+	# [MOD] swap the rarity weights (the roll below and the tier->steps/all_stats lookup keep using the
+	# shipped table, so nothing else about the offer changes)
+	if MOD_CHOICE_W.size() == w.size():
+		for i in w.size():
+			w[i] = float(MOD_CHOICE_W[i])
+	# [MOD] luck ramps the profile instead of shifting mass out of Comun: the shipped block below
+	# hard-floors w[0] at 20.0 (minf(w[0] - 20.0, ...)), hands the freed weight to the other rows
+	# divided by the constant 30.0 (so the total is not preserved) and saturates at 32 weight points
+	# with MOD_CHOICE_W. Replaced by a linear blend to MOD_CHOICE_W_MAX over MOD_CHOICE_LUK_MAX luck.
+	# var shift: = minf(w[0] - 20.0, GameData.CHOICE_LUK_SHIFT * eff_stat("luk"))
+	# w[0] -= shift
+	# for i in range(1, w.size()):
+	# 	w[i] += shift * w[i] / 30.0
+	if MOD_CHOICE_W_MAX.size() == w.size():
+		var ramp: = clampf(eff_stat("luk") / MOD_CHOICE_LUK_MAX, 0.0, 1.0)
+		for i in w.size():
+			w[i] = lerpf(w[i], float(MOD_CHOICE_W_MAX[i]), ramp)
 	var total: = 0.0
 	for x in w:
 		total += x
@@ -8996,6 +9068,19 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
 	if o.kind == "stat":
 		steps = mini(steps, GameData.STAT_HARD_CAP - cur)
 	o["rarity"] = tier
+	# [MOD] measured odds from the real run, so "is it working?" is a number and not a feeling:
+	# user://mod_probe_choices.txt (also printed) shows the distribution over every roll so far.
+	mod_choice_n[tier] += 1
+	mod_choice_rolls += 1
+	if mod_choice_rolls % 64 == 1:
+		var txt: = "rolls=%d  Comun=%d  Rara=%d  Epica=%d  Legendaria=%d  P(legend)=%.1f%%  luk=%.1f  weights=%s" % [
+			mod_choice_rolls, mod_choice_n[0], mod_choice_n[1], mod_choice_n[2], mod_choice_n[3], 
+			100.0 * mod_choice_n[3] / mod_choice_rolls, eff_stat("luk"), str(w)]
+		print("MODPROBE choices: ", txt)
+		var cf: = FileAccess.open("user://mod_probe_choices.txt", FileAccess.WRITE)
+		if cf != null:
+			cf.store_string(txt + "\nat=" + Time.get_datetime_string_from_system() + "\n")
+			cf.close()
 	o["from"] = cur
 	o["level"] = cur + steps
 

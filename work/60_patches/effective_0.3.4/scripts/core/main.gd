@@ -292,6 +292,17 @@ func drop_rate(h: Player) -> float:
 
 
 
+# [MOD] Star Crumb drop multiplier. One knob at every crumb ROLL site, so it scales all sources
+# uniformly: MVPs (3.5%), Hel tower, the hell ladder (7.5e-5 + 4e-5 per hell level past 10 + 1.5e-5 per
+# oath point => 0.0275% per kill at Hell 15 without oaths), and - new in 0.2.7 - the Golden Poring roll
+# (GameData.GOLD_PORING_CRUMB 5%, main.gd:11995). Both sites are in World._kill and still multiplied by
+# `drop` (the drop-find bonus); the hell one is now `_hits(p, fused)` so a fused crowd rolls once per
+# packed monster, which the multiplier rides the same way. Still 0 below Hell 10 / in festival mode,
+# which is how the game gates the farm. NOT applied to the world-boss chest tables (a fixed
+# `star_crumb` amount per chest grade, GameData.wb_chest_items() game_data.gd:378-386) - reward, not roll.
+const MOD_CRUMB_MULT: = 1.25
+
+
 func star_crumb_chance(e: Enemy) -> float:
 	if e.def.get("mvp", false):
 		return GameData.STAR_CRUMB_MVP
@@ -5351,6 +5362,22 @@ func _take_card(card_id: String, at: Vector3) -> void :
 	var slot: = player.add_card(card_id)
 	var is_new: = Save.add_card(card_id)
 	run_cards.append({"id": card_id, "new": is_new})
+
+
+	# [MOD] measured MVP-card income -> user://mod_probe_cards.txt, rewritten on every pickup. run_cards is
+	# the per-run pickup list, so this counts what the player actually collected, which is the number
+	# MOD_MVP_CARD_MULT is tuned against (~7 MVP cards per run at Hell 15 with mult = 1).
+	var mod_mvp: = 0
+	for mod_c in run_cards:
+		if GameData.is_mvp_card(str(mod_c.get("id", ""))):
+			mod_mvp += 1
+	var mod_f: = FileAccess.open("user://mod_probe_cards.txt", FileAccess.WRITE)
+	if mod_f != null:
+		mod_f.store_line("mod-v23 mvp_card_mult=%.2f  chance per MVP kill=%.3f (shipped %.3f)" % [GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE * GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE])
+		mod_f.store_line("run: hell=%d  danger=%d  time=%d s  mvps_killed=%d  level=%d" % [GameData.hell_level(danger), danger, int(time), run_mvps, player.level])
+		mod_f.store_line("cards this run: mvp=%d  other=%d  total=%d" % [mod_mvp, run_cards.size() - mod_mvp, run_cards.size()])
+		mod_f.store_line("last: %s  mvp=%s  new=%s" % [card_id, str(GameData.is_mvp_card(card_id)), str(is_new)])
+		mod_f.close()
 
 
 
@@ -15278,7 +15305,7 @@ func _kill(e: Enemy) -> void :
 		titles.mvp_feats(self)
 
 
-	var crumbs: = 0 if e.summoned or training else _hits(star_crumb_chance(e) * drop, fused)
+	var crumbs: = 0 if e.summoned or training else _hits(star_crumb_chance(e) * drop * MOD_CRUMB_MULT, fused)
 	if crumbs > 0:
 		for i in crumbs:
 			gain_material("star_crumb")
@@ -15298,7 +15325,7 @@ func _kill(e: Enemy) -> void :
 
 
 		_drop_ore(e.position, _mat_count(GameData.GOLD_PORING_ORES, mats))
-		if not training and randf() < GameData.GOLD_PORING_CRUMB * drop:
+		if not training and randf() < GameData.GOLD_PORING_CRUMB * drop * MOD_CRUMB_MULT:
 			gain_material("star_crumb")
 			number(e.position + Vector3(0, 2.6, 0), tr("¡Star Crumb!"), GameData.POTENTIAL_TIERS[2].color, true)
 		if not training and randf() < GameData.GOLD_PORING_COIN * drop:
@@ -15361,6 +15388,13 @@ func _kill(e: Enemy) -> void :
 	if (endless or GameData.hell_level(danger) >= 1) and not _is_stage_mob(e.id) and not _is_route_mvp(e) and not fight_own and not morroc.is_boss(e):
 		var pool: = _stage_cards(e.is_boss)
 		card = "" if pool.is_empty() else str(pool.pick_random())
+
+
+	# [MOD] MOD_MVP_CARD_MULT: MVP cards only. Gated on the FINAL card id - if the hell pool swap above
+	# took this kill's card away it is a stage card now and must stay at the shipped odds. Boosts the
+	# first roll and every fused re-roll (both read card_chance).
+	if GameData.is_mvp_card(card):
+		card_chance *= GameData.MOD_MVP_CARD_MULT
 
 
 	if not boss_card:
@@ -15540,6 +15574,10 @@ func _found_unique(id: String) -> Dictionary:
 
 
 func _wings_due(h: Player) -> bool:
+	# [MOD] the shipped grant is once per class FOREVER; with sellable wings a class that no longer owns a
+	# pair must be able to win one back from the next Naght Sieger
+	if GameData.MOD_WINGS_REAWARD and h == player and not Save.wings_owned_by(h.class_id):
+		return true
 	return not (Save.tower_wings() if h == player else h.profile.get("tower_wings", []) as Array).has(h.class_id)
 
 
@@ -17477,17 +17515,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
 	if e.def.get("elite", false):
 		if randf() < GameData.POWER_ELITE_CHANCE:
-			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.POWER_DROPS.keys().pick_random())
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
 	else:
+		# [MOD] The shipped form rolled the four POWER_DROPS chances independently and took the first hit.
+		# One roll over the merged probability is the same event (see GameData.mod_power_chance), and the id
+		# now comes from MOD_POWER_W instead of from the per-id "chance" weights.
+		# 0.3.4 deleted the `* drop` term from this roll (drop_rate() no longer lifts non-elite power drops)
+		# - the knob follows the developer, so MOD_POWER_W is now the only weight that matters here.
+		if randf() < any.call(GameData.mod_power_chance() * special_mult):
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
 
 
-		for id in GameData.POWER_DROPS:
-			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult):
-				_drop_power(e.position + Vector3(0.6, 0, -0.4), id)
-				break
+# [MOD] measured power-drop mix -> user://mod_probe_power.txt. Counts what actually SPAWNED (a drop you walk
+# away from is still counted), every 16th power drop, so the play-test reads the real percentages off the
+# single choke point all three spawn sites share.
+static var mod_power_n: = {}
+static var mod_power_total: = 0
 
 
 func _drop_power(at: Vector3, id: String) -> void :
+	if GameData.POWER_DROPS.has(id):
+		mod_power_total += 1
+		mod_power_n[id] = int(mod_power_n.get(id, 0)) + 1
+		if mod_power_total % 16 == 1:
+			var s: = "power_drops=%d  want=%s  " % [mod_power_total, str(GameData.MOD_POWER_W)]
+			for k in GameData.POWER_DROPS.keys():
+				var n: = int(mod_power_n.get(str(k), 0))
+				s += "%s=%d(%.1f%%)  " % [str(k), n, 100.0 * float(n) / maxf(1.0, float(mod_power_total))]
+			print("MODPROBE power: ", s)
+			var f: = FileAccess.open("user://mod_probe_power.txt", FileAccess.WRITE)
+			if f != null:
+				f.store_string(s + "\nat=" + Time.get_datetime_string_from_system() + "\n")
+				f.close()
 	_drop_item(at, "power", id, "item_" + id)
 
 
@@ -17718,7 +17777,7 @@ func _break_prop(e: Enemy) -> void :
 	if randf() < float(loot.potion):
 		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
 	if randf() < float(loot.power):
-		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())
+		_drop_power(map.random_point_around(e.position, 0.8), GameData.mod_power_pick())
 	elif randf() < float(loot.branch):
 		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
 

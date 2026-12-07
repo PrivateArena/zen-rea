@@ -10,6 +10,26 @@ Never delete an entry; append above.
 
 ---
 
+**2026-12-07** — **mod v23: the mod re-applied on official 0.3.4 (built `019ceaad7ecb5676…`, NOT installed)** —
+the dev folded the fat 0.3.0 content drop back into a **new bridge** (`bridge_0.1.273_to_0.3.1.pck`, 383 MiB,
+13 057 members, **197** `.gdc`) and went back to a real delta patch (`patch_0.3.4.pck`, 20 MB, 80 members,
+**57** `.gdc`, 50 of them shadowing the bridge) — so §27's "a patch is a full content drop now" lasted one
+release. `./layer_sync.sh --ver 0.3.4` ingested both, decompiled 254 scripts with **0 failures**, assembled
+`effective_0.3.4` (236 `.gd`, tagged `v0.3.4-decompiled`); the bridge is too big for `orig/` (`KEEP_MAX`) so its
+provenance is sha256 `31d457ee25c44d53…`. `layer_diff`: **+65 members, −0**, 11 new scripts (all the horde
+mode), 64 rewrites, and **no balance const the mod reads changed value** — 13 of our 15 files moved, so v23 is a
+re-application, not a retune. `patch --merge` conflicted twice and both were resolved by keeping the dev's code
+and moving the knob onto it: `Save.refine_wings()` gained a shipped "only the pair the class ranks first may be
+purified" gate (`own_wings(cid).uid == uid`), which our pool re-label now feeds instead of replacing, and
+`World._drop_specials()` lost the `* drop` term on the non-elite power-drop roll, which our single-roll knob now
+follows (so `MOD_POWER_RATE` alone sets that cadence; drop-rate builds stop over-rolling it — 0.3.4 line added to
+`lint-allow.txt` next to the superseded one). Proof: 74 knob sites in the same function as v22, 0 moved, lint
+gaps 0, every one of the 39 `MOD_*` symbols present with the same count as in `effective_0.3.0`, and
+`wings_test/run.sh` — which had been testing `effective_0.3.0` because `gen.sh` hardcoded it; it now reads
+`state.json` and cuts `own_wings()` in — 34 assertions, 0 failures on the 0.3.4 text. Build: 15 scripts compiled
+onto `orig/patch_0.3.4.pck`, **83 members** (the 80 plus the 3 bridge-owned knob scripts `temple`/`tower_events`/
+`tower_traps`, which land in our pack as new members). Analysis: **§29**; play-test list rewritten: `PLAN.md` §1.
+
 **2026-12-06** — **mod v22: Sword Wings unbound, feathers follow the class, wings sellable (built `6d29644d70a31438…`,
 NOT installed)** — the player's complaint: 0.3.0 bound each `sword_wings` pair to the class that cleared the Tower,
 locked the pair to that class, kept the Valkyrie feather level with it, and the one-shot `_bind_wings()` migration

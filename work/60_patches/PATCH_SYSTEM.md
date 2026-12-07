@@ -1399,3 +1399,85 @@ the incoming pair is refunded its whole level (its `cls` is gone). `wings_test/r
 level rides over, pool unchanged, previous owner refunded, cap = the class's own Rebirths, unclaimed-but-worn
 pair pays with the wearer (this also closes a shipped hole: `refine_wings` used to ask `wing_feathers("")`, which
 is the **global** feather sum, so any untagged pair could be purified on every class's feathers at once).
+
+---
+
+## 29. Update 0.3.0 → 0.3.4 (2026-12-07): the fat patch folded back into a bridge, and mod v23 is a delta port
+
+### 29.1 The layer the game mounts now
+
+| Pack | Bytes | Members | `.gdc` | Pristine copy |
+| --- | --- | --- | --- | --- |
+| `MidgardSurvivors.pck` (base 0.1.273) | 557 MB | 14 383 | 131 | the target dir (read-only) |
+| `bridge_0.1.273_to_0.3.1.pck` | 401 804 496 | 13 057 | 197 | **not in `orig/`** — 383 MiB > `KEEP_MAX` (64 MiB), sha256 `31d457ee25c44d53…` in `work/logs/layer-hashes-0.3.4.txt` |
+| `patch_0.3.4.pck` | 20 649 696 | 80 | 57 | `orig/patch_0.3.4.pck`, sha256 `85a1f7de4b10389d…` |
+
+§27's headline finding — "since 0.3.0 a patch is a full content drop" — is **superseded after one release**:
+the devs moved the 0.3.0 content into a new bridge (0.2.11 → 0.3.1, 228 MB → 383 MiB, 142 → 197 scripts) and
+went back to a real delta patch (3 194 members → 80, 187 MiB → 20 MB). Mount order unchanged: base ← bridge ←
+patch, and the patch now shadows 50 of the bridge's 197 scripts and adds 7.
+
+* Members the game sees (bridge ∪ patch, the pipeline's metric): 13 010 → 13 075 (**+65, −0**). Script union
+  (base+bridge+patch): 226 → 237 paths, none dropped, 11 new — all of them the new **horde** mode
+  (`horde_cards/_descent/_rift_fx` + 8 `*_test.gd`).
+  Text: 161 identical, 64 rewritten, 0 deleted. `effective_0.3.4` = 236 `.gd`.
+* Nothing of ours became unreachable: every knob file still ships, 12 of 15 from `patch_0.3.4` and 3
+  (`temple`, `tower_events`, `tower_traps`) from the bridge only — which is why the built pack has **83**
+  members: the 80 plus those 3 as new members. A patch pack may add members, so the bridge-owned knobs are
+  fine, but they are the ones `play.sh --layer` will attribute to `bridge_0.1.273_to_0.3.1.pck`.
+* The updater deleted `bridge_0.1.273_to_0.2.11.pck` and `patch_0.3.0.pck` from `user://patches` when it
+  replaced them (§10 behaviour). `orig/patch_0.3.0.pck` is now the only pristine copy of that build, and the
+  0.2.11 bridge survives only as its listing + decompile.
+* Consequence of `KEEP_MAX`: the bridge has no byte copy we control, so its `official` verdict in
+  `play.sh --status` rests on the **recorded** sha256 (`official_sha()` reads `work/logs/layer-hashes-*.txt`,
+  `play.sh:80-83`), which `layer_sync.sh` hashed off the live file — one step weaker than a patch pack, whose
+  reference is `orig/`. In practice it stays true because `build.sh --install` only ever replaces
+  `patch_<ver>.pck`; but `layer_sync.sh --force` on this version would re-hash whatever is in `user://patches`
+  and call it official, so the durable artefact for bridge *content* is the tag `v0.3.4-decompiled`, not a pack.
+
+### 29.2 The port: 13 of 15 patched scripts moved, 2 conflicts
+
+`layer_diff.sh` reported drift in 13 of the 15 files and **no balance const changed value**, so v23 is a pure
+re-application — no retune. `patch --merge` took everything except two hunks:
+
+1. **`Save.refine_wings()` (`save.gd:1677`).** The dev added a second gate and a declaration in front of it:
+   `var cls := it.get("cls","")` and `… or str(own_wings(cls).get("uid","")) != uid or wing_feathers(cls) <= 0`
+   — i.e. from 0.3.1 only the pair the class *ranks first* may be purified (`own_wings` score: `hel` 1000,
+   `refine×4`, worn +1). Our knob sits **above** both lines and only re-labels the payment pool, so the
+   resolution is: keep the dev's two lines verbatim, move our `MOD_WINGS_TRANSFER` block above them, and let
+   the block's `it["cls"] = pool` feed `var cls`. Two consequences: our diff in that function is pure
+   insertion again (no `lint-allow` row), and the dev's anti-spare-pair gate stays in force — but it is
+   satisfied by the modded flow, because `wings_give()` erases `cls` from the siblings (including a
+   Hell-won pair) when the class adopts a new pair, so the worn pair *is* `own_wings(cls)`.
+2. **`World._drop_specials()` (`main.gd:17515`).** The dev deleted the `* drop` term from the non-elite
+   power-drop roll: `…(POWER_DROPS[id].chance) * special_mult)` — `drop_rate()` no longer lifts it. Our knob
+   had re-wrapped that exact line, hence the conflict. The knob follows the developer:
+   `if randf() < any.call(GameData.mod_power_chance() * special_mult):`. `MOD_POWER_W`/`MOD_POWER_RATE` are
+   now the only modded influence on that path, and the `* drop` form of the removed line keeps its row in
+   `lint-allow.txt` next to the new one so the 0.2.7/0.3.0 trees still lint.
+
+`MOD_TAG` (`player.gd:37`, `enemy.gd:283`) → `mod-v23 on 0.3.4 …`, and the MVP-card probe line in `_take_card`
+now says `mod-v23`.
+
+### 29.3 How the port was proved
+
+* `mod_apply.sh --check`: 0 conflict markers, **74 knob sites in the same function as in `effective_0.3.0`**,
+  0 moved, lint gaps 0. The only two `new?` rows are the version strings themselves.
+* Symbol census: 39 distinct `MOD_*` names, and the occurrence count of **every one** is identical in the
+  v22 and v23 trees — so no knob was orphaned by a merge or by the manual resolutions.
+* `wings_test/run.sh`: 34 assertions, 0 failures, run against the 0.3.4 text. `gen.sh` no longer defaults to
+  a hardcoded layer (it read the *live* version from `state.json` — and had been testing 0.3.0 while the
+  0.3.4 `refine_wings` gained the `own_wings` gate) and the cut now starts at `func own_wings` when present.
+* `build.sh --deep`: 15 scripts compiled, base `orig/patch_0.3.4.pck`, 83 members, all 15 shas verified in the
+  rebuilt pack, every override shadows base/bridge/patch, `out/patch_0.3.4.pck` = 20 693 124 B,
+  sha256 `019ceaad7ecb5676…`. **Not installed** — v23 still carries five releases of unplayed change (§PLAN 1).
+
+### 29.4 New shipped content the knobs do not reach (candidates, not bugs)
+
+* `horde_cards.gd` carries its **own** tier-weight table, `WEIGHTS = {normal 1.0, boss 0.35, mvp 0.12}`, read by
+  `roll(cards)` → a second gacha-style draw that `MOD_CHOICE_W*` / the gacha odds knob do not see. If horde cards
+  feel wrong, this is the file; the pattern is the same one as `Temple.weight()` (§27.3): re-read the shipped
+  table through a `MOD_*` map instead of rewriting the roll.
+* `_drop_specials()` now sets `bloody = 0.0` when `horde` is true (branches suppressed during a horde window).
+  The power-drop roll has no horde gate, which is what the shipped elite branch does too — left alone.
+* New horde scaling math in `main.gd` (`horde_dmg_k` / `horde_hp_k` probe lines) is untouched.

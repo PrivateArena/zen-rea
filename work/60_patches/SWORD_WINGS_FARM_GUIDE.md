@@ -483,6 +483,11 @@ switched the class lock off. Full analysis in `PATCH_SYSTEM.md` §28. Player-vis
    its wings with one feather per Rebirth it has (§13.4).
 3. **Purifying at the Valkyria claims the pair you picked.** If the selected pair belongs to nobody, clicking
    *Purificar* assigns it to the class you are talking to and pays with that class's feathers.
+   **From official 0.3.4 the Valkyrie also refuses a pair the class does not rank first** (shipped
+   `own_wings(cid).uid == uid` gate, `PATCH_SYSTEM.md` §29.2). With the mod on that is not a restriction in
+   practice — assigning a pair in the *Equipo inicial* strips the claim from the class's other pairs, including
+   a Hel-won one, so the pair you wear is the pair you can purify. If a purify is refused after a swap, that is a
+   mod bug: re-run `wings_test/run.sh` and read §29.2.
 4. **Rebirth is the real cap.** A Rebirth IV thief can put at most +4 on a pair, no matter whether the pair it
    swapped in came out of a Rebirth X warrior's slot. Move wings between classes freely; do not expect to import
    another class's levels.

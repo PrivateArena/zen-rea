@@ -733,8 +733,67 @@ func own_wings(class_id: String) -> Dictionary:
 
 
 static func wings_of_class(it: Dictionary, class_id: String) -> bool:
+	if GameData.MOD_WINGS_FREE:
+		return true
 	var cls: = str(it.get("cls", ""))
 	return cls == "" or cls == class_id
+
+
+# [MOD] The class whose Rebirth feathers this pair drains: its `cls`, or, for a pair nobody claimed, the
+# class that has it in its Equipo inicial. "" = loose pair in a box, no pool to pay with.
+func wings_pool(it: Dictionary) -> String:
+	var cls: = str(it.get("cls", ""))
+	if GameData.CLASSES.has(cls):
+		return cls
+	return wings_worn_by(str(it.get("uid", "")))
+
+
+
+# The class that wears this stored pair in its Equipo inicial, "" when nobody does.
+func wings_worn_by(uid: String) -> String:
+	if uid == "":
+		return ""
+	for cid in loadouts():
+		if str((loadouts()[cid] as Dictionary).get("wings", "")) == uid:
+			return str(cid)
+	return ""
+
+
+
+# The feather level `class_id` has bought with its own Rebirths (it sits on whichever pair it claims).
+func wings_level(class_id: String) -> int:
+	var lv: = 0
+	for it in storage():
+		if str(it.get("id", "")) == GameData.TOWER_WINGS and str(it.get("cls", "")) == class_id:
+			lv = maxi(lv, int(it.get("refine", 0)))
+	return lv
+
+
+
+func wings_owned_by(class_id: String) -> bool:
+	for it in storage():
+		if str(it.get("id", "")) == GameData.TOWER_WINGS and wings_pool(it) == class_id:
+			return true
+	return false
+
+
+
+# [MOD] Put `uid` on `class_id` and carry the class's whole feather level onto it. The pair it came from
+# goes back to +0 and loses its claim, so `wing_feathers(class_id)` (earned - spent) is unchanged: no
+# feather is created or destroyed, it only moves to the wings the class actually wears.
+func wings_give(class_id: String, uid: String) -> void :
+	var it: = storage_item(uid)
+	if it.is_empty() or str(it.get("id", "")) != GameData.TOWER_WINGS:
+		return
+	var lv: = mini(wings_level(class_id), wing_feathers_earned(class_id))
+	for o in storage():
+		if str(o.get("id", "")) != GameData.TOWER_WINGS or str(o.get("cls", "")) != class_id or str(o.get("uid", "")) == uid:
+			continue
+		o["refine"] = 0
+		o.erase("cls")
+	it["refine"] = lv
+	it["cls"] = class_id
+	mark_dirty()
 
 
 
@@ -1618,6 +1677,14 @@ func wing_feathers_earned(class_id: String) -> int:
 
 func refine_wings(uid: String) -> bool:
 	var it: = storage_item(uid)
+	# [MOD] a claimed pair pays with its own class's feathers; an unclaimed one pays with the wearer's, and a
+	# pair nobody wears has no pool - the shipped check would have asked wing_feathers("") = the GLOBAL sum.
+	if GameData.MOD_WINGS_TRANSFER and not it.is_empty() and str(it.get("id", "")) == GameData.TOWER_WINGS:
+		var pool: = wings_pool(it)
+		if pool == "":
+			return false
+		if pool != str(it.get("cls", "")):
+			it["cls"] = pool
 	var cls: = str(it.get("cls", ""))
 	if it.is_empty() or str(it.get("id", "")) != GameData.TOWER_WINGS or not GameData.CLASSES.has(cls) or str(own_wings(cls).get("uid", "")) != uid or wing_feathers(cls) <= 0:
 		return false
@@ -3264,6 +3331,9 @@ func loadout_cap() -> int:
 
 
 func set_loadout_slot(class_id: String, slot: String, uid: String) -> void :
+	# [MOD] swapping the wings slot moves the class's feather level to the new pair (save.gd:wings_give)
+	if GameData.MOD_WINGS_TRANSFER and slot == "wings" and uid != "":
+		wings_give(class_id, uid)
 
 	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
 		return
