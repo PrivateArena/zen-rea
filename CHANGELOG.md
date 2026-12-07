@@ -10,6 +10,40 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-07** — **mod v27: a killed monster vanishes instead of decaying on screen (built
+`2663a435e47e73ae…`, NOT installed)** — the player's complaint about the death animation was both aesthetic
+and economic: "it blocks the eyes, really annoying, and probably costs some performance". It does both. The
+body is owned by *nobody* the moment it dies — every caller of `Enemy.die()` (`enemy.gd:1210`) has already
+run `enemies.erase` + `mob_grid.gone` + `_clear_marks` (`World._kill` `main.gd:15193`, `_break_prop` `:17877`,
+the pet roll `:18089`, `NetSync` `net_sync.gd:3222`) — and yet it stays in the scene for the length of its
+`MOB_DEAD` frames (`ro_sprite.gd:50/:55` read the count and the RO-tick delay out of each mob's `.act` meta)
+plus a 0.3 s `create_tween()` alpha fade, still `write()` into the MultiMesh batch every frame
+(`mob_renderer.gd:392` → `mob_anim.gd:121`, or a whole `Node3D` plus up to five `Sprite3D`s for a prop /
+elite-look / boss mob, `enemy.gd:370`). Alpha-blended billboards sort by distance, so a nearer corpse draws *over* the living mob
+behind it — the "blocking", for a second, per kill.
+
+Two consts in `enemy.gd` (the file they modulate, so **one** patched script this time): `MOD_NO_DEATH_ANIM
+= true` frees the kill inside `die()` so the shipped animation lines below the gate are never reached, and
+`MOD_NO_DEATH_ANIM_BOSS = false` lets a boss/MVP (`is_boss`, `enemy.gd:386/:403`) still play its death — one
+body, and it is the run's punctuation mark. The gate is an insertion *after* the shipped state reset, so
+`patch --merge` sees a plain insertion and v27 adds **zero `lint-allow.txt` rows** (§32 shape); `false` or
+`./build.sh --restore` gives the shipped game back verbatim.
+
+Freeing a dead monster is not new behaviour, only a routed one: shipped `World.banish_enemy()`
+(`main.gd:7103`) already frees one with no animation at all. `queue_free()` is deferred to the end of the
+frame, so the ~260 lines of `_kill` that still read `e.position` / `e.id` / `e.xp` after `die()` see a live
+object, no `await` in the kill path crosses the free, and all 40 `instance_from_id()` sites resolve through a
+validity guard (§33.3). Kill feedback that hangs off the *position* — loot, XP, `Vfx.column`, damage numbers,
+the `die` sound — is untouched, and the coop peer now gets `"g"` instead of `"d"` (`net_sync.gd:1955`), i.e.
+it too stops showing corpses. `mod_probe_enemy.txt` gains `corpses=N peak=N`, counted on **both** sides of the
+knob, so the A/B measures what the toggle removes instead of what it leaves — the kind of question §32 had to
+leave a [HYPOTHESIS].
+
+Left alone on purpose (§33.5): player death, Doram summons (their own `RoVisual`/`_wither`), `Vfx.blood_spray`
+(hit feedback, and the druid reads the blood), the death sound, and every player-owned graphics setting
+(`fx_quality`/`perf_mode`/`adaptive_gfx`). Deep round-trip clean — the single flagged line is the
+decompiler's own spacing. Analysis: **§33**.
+
 **2026-12-07** — **docs: `PATCH_SYSTEM.md` split by topic into `work/60_patches/docs/*.md` (no pack
 change)** — *(dated by the system clock; the two entries below say 2026-12-08, one day ahead of it)* — the single 135 KB findings file crossed a size where reading one finding meant scrolling past
 thirty others. §1–§32 moved verbatim (byte-exact extraction, section numbers untouched) into 10 topic files:

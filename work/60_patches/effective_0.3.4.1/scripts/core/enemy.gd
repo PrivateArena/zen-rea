@@ -280,10 +280,23 @@ func _init() -> void :
 const MOD_TIME_SCALE_CAP: = 3.0
 # [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 # Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-const MOD_TAG: = "mod-v26 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8"
+const MOD_TAG: = "mod-v27 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0"
 static var mod_probe_done: = false
 static var mod_probe_spawns: = 0
 static var mod_clock_capped: = 0
+# [MOD] mod-v27 death cosmetics (PATCH_SYSTEM §33). A killed monster is normally kept in the scene for the
+# length of its MOB_DEAD frames plus a 0.3 s alpha fade (Enemy.die -> _fade_out), only to be freed then:
+# every logic owner has already released it (World._kill / _break_prop / net / banish all do enemies.erase
+# + mob_grid.gone BEFORE calling die), so the body left on screen is pure cosmetics that hides the mob
+# behind it and keeps one MultiMesh instance (or a whole Sprite3D, for props and boss-look mobs) plus one
+# Tween alive per kill. MOD_NO_DEATH_ANIM false -> the shipped animation exactly as the developer wrote it.
+const MOD_NO_DEATH_ANIM: = true
+# [MOD] false = a boss/MVP still plays its death animation (one body, and it is the run's punctuation mark).
+const MOD_NO_DEATH_ANIM_BOSS: = false
+# [MOD] corpses alive right now / worst since launch, counted on BOTH sides of the knob so the A/B is real.
+static var mod_corpses: = 0
+static var mod_corpses_peak: = 0
+var mod_corpse_counted: = false
 const NO_RANGED: = {}
 var _ranged: Dictionary = NO_RANGED
 
@@ -324,13 +337,13 @@ func setup(p_id: String, hp_scale: float, renderer: MobRenderer = null, time_sca
 	mod_probe_spawns += 1
 	if not mod_probe_done or mod_probe_spawns % 512 == 0:
 		mod_probe_done = true
-		print("MODPROBE enemy.gd mounted: %s pid=%d spawns=%d clock_capped=%d" % [
-			MOD_TAG, OS.get_process_id(), mod_probe_spawns, mod_clock_capped])
+		print("MODPROBE enemy.gd mounted: %s pid=%d spawns=%d clock_capped=%d corpses=%d peak=%d" % [
+			MOD_TAG, OS.get_process_id(), mod_probe_spawns, mod_clock_capped, mod_corpses, mod_corpses_peak])
 		var mf: = FileAccess.open("user://mod_probe_enemy.txt", FileAccess.WRITE)
 		if mf != null:
-			mf.store_string("%s\nmonster=%s\nspawns=%d\nclock_capped=%d (%.1f%%)\npid=%d\nat=%s\n" % [
+			mf.store_string("%s\nmonster=%s\nspawns=%d\nclock_capped=%d (%.1f%%)\ncorpses=%d peak=%d\npid=%d\nat=%s\n" % [
 				MOD_TAG, p_id, mod_probe_spawns, mod_clock_capped, 100.0 * mod_clock_capped / mod_probe_spawns,
-				OS.get_process_id(), Time.get_datetime_string_from_system()])
+				mod_corpses, mod_corpses_peak, OS.get_process_id(), Time.get_datetime_string_from_system()])
 			mf.close()
 	def = GameData.MONSTERS[id]
 	cc_dr = {}
@@ -1203,6 +1216,17 @@ func die() -> void :
 	_update_tint()
 
 
+	# [MOD] mod-v27 (PATCH_SYSTEM §33): counted whatever the knob says, then the vanish gate. Freeing here is
+	# the shipped `banish_enemy()` behaviour (main.gd:7103 does enemies.erase + mob_grid.gone + queue_free),
+	# and queue_free is deferred to the end of the frame, so the ~260 lines of World._kill that still read
+	# e.position / e.id / e.xp after this call all still see a live object. _exit_tree untracks the visual.
+	if not mod_corpse_counted:
+		mod_corpse_counted = true
+		mod_corpses += 1
+		mod_corpses_peak = maxi(mod_corpses_peak, mod_corpses)
+	if MOD_NO_DEATH_ANIM and (not is_boss or MOD_NO_DEATH_ANIM_BOSS):
+		queue_free()
+		return
 	if not visual.finished.is_connected(_fade_out):
 		visual.finished.connect(_fade_out, CONNECT_ONE_SHOT)
 	visual.play(RoVisual.MOB_DEAD, false, true)
@@ -1218,6 +1242,10 @@ func _fade_out() -> void :
 
 
 func _exit_tree() -> void :
+	# [MOD] mod-v27: the corpse leaves the counter when the tree does (the flag is the once-only guard).
+	if mod_corpse_counted:
+		mod_corpse_counted = false
+		mod_corpses -= 1
 	if _renderer != null:
 		_renderer.untrack(str(def.get("sprite_of", id)), visual)
 		_renderer = null
