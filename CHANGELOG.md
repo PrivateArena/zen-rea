@@ -9,6 +9,22 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-08** — **mod v26: the drop-marker glow gets a cap and a knob (built `f5e27bdfa399df37…`, NOT
+installed)** — v25 play-tested: "10× better", but 100 mobs + a pile of drops still sat at 12-25 FPS and the
+glow discs under the drops were the suspect. They are real cost: `World._drop_marker` (`main.gd:17279`) draws
+a beam **and** a ground glow for every card/ore/branch/power/chest/coop pickup, and while the beam is capped
+(`DROP_BEAMS_MAX = 8`) and gated on `own_fx_alpha`, the glow is an **unbatched** `Sprite3D` (a 128×128 radial
+texture, `vfx.gd:2062` — unlike `Vfx._flat_add`/`Vfx.glow`, which go through the MultiMesh/`FxBatch`
+batchers) plus an endless pulse Tween, one per item, until the pile is collected. Fix = two consts
+(`MOD_DROP_GLOW`, `MOD_DROP_GLOW_MAX = 8`) and **three inserted lines** in `_drop_marker`; the shipped
+glow/tween lines are untouched, so v26 adds **zero `lint-allow.txt` rows**. A `markers:` line in
+`mod_probe_cards.txt` reports `glows/cap beams draw_calls fps pickups enemies` once a second, which is what
+settles whether the discs are the cost: compare FPS against the same moment with `MOD_DROP_GLOW = false`.
+Deliberately *not* done, at the player's request and now a house rule (**AGENTS.md** "Patch shape"): no
+`Vfx._skip()`/`Vfx.quality` coupling (that would make their own Options behave differently because of us),
+no new `memlog.csv` columns (two rewritten shipped lines for something the probe can carry), no touch to
+`perf_mode`/`adaptive_gfx`. Analysis: **§32**.
+
 
 **2026-12-08** — **the save moved to the HDD, and `play.sh` now archives it before every launch (no pack
 change)** — follow-up to v25: 42 GB of profile writes per horde run was the developer's `Save.flush()` per

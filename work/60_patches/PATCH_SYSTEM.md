@@ -1763,3 +1763,52 @@ irrelevant to wear (≈ 184 TB of play per 300 TBW is ~163 000 hours). The reloc
 15 MB of hand-made progress off a disk that gets re-partitioned, not about endurance. If the GL shader
 cache or a 30 s spin-up ever costs noticeable startup time, that is the knob to revisit: `shader_cache`
 is a *cache*, so deleting it is free (the game recompiles) — unlike everything else here.
+
+## 32. mod v26 — drop-marker glow: a cap, two knobs, zero rewritten lines (built `f5e27bdfa399df37…`, not installed)
+
+**Report (after v25 was installed and played):** horde is "10× better", but with ~100 mobs on screen the
+frame rate still sits at 12-25 and the glow discs under the drops are the suspect.
+
+**What one marker actually is.** `World._drop_marker` (`main.gd:17279`) is called for every dropped
+`card` / `tame` / `branch` / `power` (`_drop_item`, `:18641`), every `ore` (`:17522`), every `chest`
+(`:17427`) and every coop pickup (`:3820`). It draws two things:
+
+| part | code | gate today |
+| --- | --- | --- |
+| the beam (a 6-10 m tall quad for chests, 3-4 m for items) | `Vfx.beam` | `beam_height > 0`, `own_fx_alpha > 0.01` and **capped at `DROP_BEAMS_MAX = 8`** |
+| the ground glow | `Vfx.ground_glow` → `_flat` (`vfx.gd:2062`) = a **new `Sprite3D`** with a 128×128 radial texture, `shaded = false`, alpha-blended | **none** — one per drop, forever, plus `create_tween().set_loops()` touching `modulate:a` twice a second, per second, per glow |
+
+So unlike the rest of the game's ground effects (`Vfx._flat_add` / `Vfx.glow`, which go through the
+MultiMesh batchers with `FLAT_MAX` / `GLOW_MAX` and a native `FxBatch` backend), the *marker* glow is an
+unbatched node per item. With `PICKUP_CAP` keeping ~12 cards + 15 ore + 8 branches alive and chests
+**uncapped**, a horde screen holds a few dozen extra Sprite3Ds, extra tween objects and extra draw calls
+until the pile is collected.
+
+**The fix, deliberately the smallest shape** (house rule added to `AGENTS.md`: no rewritten shipped line
+where an insertion does the job, and nothing that reads or reshapes a setting the player configured):
+
+* `MOD_DROP_GLOW: = true` (`game_data.gd:6619`) — `false` removes drop glows entirely. Item sprite + beam
+  still mark the drop.
+* `MOD_DROP_GLOW_MAX: = 8` — the same trick the beam already uses: while 8 glows are alive, no more are
+  created. Which 8 is drop order, so a late chest may have no disc; its sprite and (if under the beam cap)
+  its beam are still there.
+* `main.gd`: `var _drop_glows` (a pruned reference list, exactly like `_drop_beams`) and, inside
+  `_drop_marker`, three inserted lines above the shipped ones. **The shipped glow/tween lines are byte
+  identical and untouched**, so `patch --merge` on a future dev layer sees an insertion, and there are
+  **zero new `lint-allow.txt` rows**.
+* New `markers:` line in `mod_probe_cards.txt` (`_probe_cards`, our function), sampled at the throttled
+  1/s cadence: `glows=8/8 beams=5 draw_calls=… fps=… pickups=… enemies=…`.
+
+**Not done, on purpose:** no `Vfx._skip()` / `Vfx.quality` coupling (that would make your own
+Options > Graphics behave differently because of us), no new `memlog.csv` columns (two rewritten shipped
+lines for instrumentation the probe can carry instead), no change to `perf_mode` / `adaptive_gfx`. Two
+shipped switches do exist and need no code from us — `Options > Gráficos > Gráficos adaptativos`
+(`adaptive_gfx_default()` is **false on desktop**, `game_data.gd:14242`, so it is off unless you turn it
+on) and `Modo rendimiento` (`World.set_perf_mode`, `main.gd:21248`, which you already configured).
+
+**Is it really the glows? [HYPOTHESIS, one run from being settled]** — 30-40 glows are ~1 % of the screen
+area at that zoom, so this is *node + draw-call + tween* overhead, not fill-rate, and it is one contributor
+next to 100 mobs, their shadows and the damage numbers. The `markers:` line answers it: play, and compare
+`fps` with `draw_calls` at `glows=8/8` against the same moment with `MOD_DROP_GLOW` flipped to `false`
+(`./build.sh --install`, ~30 s). If the frame rate moves with the knob, keep it off; if `draw_calls` stays
+high with `glows=0`, the cost is elsewhere and PLAN §2's other suspects are next.

@@ -3,10 +3,10 @@
 The ordered todo list. Completed steps do not belong here — they go to `CHANGELOG.md` (dated entry) and, if they
 taught something, to `work/60_patches/PATCH_SYSTEM.md` as a new §. Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v25 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v26 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
 
-Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `9b1ae93a706f5b57…`), **not installed** — the live layer is
-still **mod v24** (`498561a08e2836ec…`), so `--status` says MODIFIED but the fix below is not in it yet.
+Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `f5e27bdfa399df37…`). v25 (`9b1ae93a706f5b57…`) **is installed and
+was play-tested** ("10× better"); v26 = v25 + the drop-glow cap (§32) and is what the row below still owes a verdict on.
 Since 2026-12-08 the save lives in `<repo>/saves/…` (HDD) and `play.sh` archives it before every launch
 (§31) — the first launch is therefore also the first backup; check `saves/backup/` once. v24 = v23 re-applied onto that
 layer, and v23 = v22 onto 0.3.4: `layer_diff` found **no balance const changed** in either port, so nothing was
@@ -25,6 +25,7 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 | **level-up rarity ramp** (§25, hand-tuned to `[0.01, 20, 47.495, 32.495]`) | `mod_probe_choices.txt` must read `weights=[0.01, 20.0, 47.495, 32.495] luk=…` at the luck ceiling: Común 0.01 %, Rara 20 %, Épica 47.5 %, **Legendaria 32.5 % ≈ 1 offer in 3.1**; Común/Rara still near-shipped at low luck | `MOD_CHOICE_W_MAX` (`player.gd:28`), ramp length `MOD_CHOICE_LUK_MAX` (`:27`, 42 eff_stat = real LUK 74) |
 | side effect of the ramp | every Legendaria also gives `all_stats: 1` (`player.gd`), so expect **~240 all-stat points per run** (v18: ~50) — the dominant power effect | split Épica/Legendaria in the last two rows above |
 | **Satan Morroc** (§24) | omen + boss in ≈7 of 10 eligible runs (Geffen-region and up, danger ≥ 5, never Endless Tower, one per run) around 5:00–6:00, then `+5 niveles` | `MOD_MORROC_SPAWN` (`game_data.gd:13775`): 1.43 → 50 %, 2.86 → always |
+| **drop glow (§32, new in v26)** | play-test verdict: "10× better" with v25. v26 caps the drop glows at 8 and can switch them off; `mod_probe_cards.txt` gains `markers: glows=x/8 beams=x draw_calls=x fps=x` — if FPS moves when `MOD_DROP_GLOW` is flipped to `false` (`./build.sh --install`, ~30 s), the discs were a real cost; if `draw_calls` stays high at `glows=0`, it is not them | `MOD_DROP_GLOW` / `MOD_DROP_GLOW_MAX` (`game_data.gd:6619`) |
 | **horde card pickups** (§30, new in v25) | a horde run that collected 40 372 copies used to write the whole 1 MB profile to disk once per copy: no hitch storm on pickup, pile labels read `Carta: X  xN`, `mod_probe_cards.txt` shows the new `growth:` line and a `total=` that still matches what you picked up | nothing to retune - if it still hitches, read the new `cardlag:` line first (PLAN §2, and §30.5: a `--…-test` flag never runs our layer) |
 | **MVP cards** (§23) | `mod_probe_cards.txt` counts real pickups: expected ~17/run at `2.4` (was ~7); during a featured/horde window the roll still saturates at 1.0 (§27.1c) | `MOD_MVP_CARD_MULT` (`game_data.gd:13765`) |
 | **altar mix** (§27.3) | useful altars 86 % of spawns (Emperium ≈1 in 5); `freyr`/`ullr` appear at their shipped weight on purpose; `eir`/`skadi`/`vidarr` need Temple tier 3/3/5 | `MOD_ALTAR_W` (`game_data.gd:12150`) — read inside `Temple.weight()`, which ships in the **bridge** now |

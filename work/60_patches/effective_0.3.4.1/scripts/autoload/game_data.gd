@@ -6610,6 +6610,16 @@ const TOWER_CARRY_COLLECT: = ["xp", "loot", "ore", "card", "tame"]
 const DROP_BEAMS_MAX: = 8
 
 
+# [MOD] mod-v26 drop-marker cost (PATCH_SYSTEM §32). Every dropped card / ore / branch / chest gets a
+# ground glow: one extra Sprite3D (a 128x128 radial texture, unshaded, alpha-blended, ~3 m wide) plus an
+# INFINITE pulse Tween touching its alpha every frame. The beam above it is capped (DROP_BEAMS_MAX = 8);
+# the glow was unconditional, so a horde pile is dozens of extra nodes and draw calls on one screen.
+# Both knobs are ours and neither reads a game setting: your own Options > Graphics stays exactly as you
+# configured it. MOD_DROP_GLOW false = no drop glow at all (item sprite + beam still mark the drop).
+const MOD_DROP_GLOW: = true
+const MOD_DROP_GLOW_MAX: = 8
+
+
 
 const TRAP_DMG_MULT: = 1.8
 

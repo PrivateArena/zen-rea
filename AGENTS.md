@@ -97,6 +97,15 @@ symlink an individual save file (the game `rename()`s onto those paths and would
 round-trip marker test needs it, and why mod testing must NOT use it. Engine flags before `--` (passed with
 `--godot`) are safe.
 
+## Patch shape — the reason the pipeline survives a dev rewrite
+
+An insertion into a shipped function is safe; a **rewritten shipped line** is a future merge conflict and must
+be listed in `lint-allow.txt`. So batch, cap and gate with code that *surrounds* the shipped line (an early
+`return`, a counter, a limit) instead of editing it; put a new const next to the const it modulates; and
+**never read or reshape a setting the player configured** (`Options > Graphics`, `fx_quality`, `perf_mode`,
+`adaptive_gfx`) from inside a knob — the mod changes what the game does, not what the user chose. Worked
+examples: §30 (batching) and §32 (a cap, zero rewritten lines, and a list of what was deliberately *not* done).
+
 ## House rules
 
 Balance work happens in `work/60_patches/`: edit `effective_<ver>/`, build with GDRE into `out/`, ship into

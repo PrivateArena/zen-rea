@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
-index 9bcf479..8bcb8af 100644
+index 9bcf479..e582823 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 @@ -2269,9 +2269,17 @@ const COSMETIC_RARITY: = {
@@ -21,7 +21,24 @@ index 9bcf479..8bcb8af 100644
  
  
  
-@@ -8532,6 +8540,13 @@ const GEAR_GRADE_COST_DEFAULT: = 0.5
+@@ -6602,6 +6610,16 @@ const TOWER_CARRY_COLLECT: = ["xp", "loot", "ore", "card", "tame"]
+ const DROP_BEAMS_MAX: = 8
+ 
+ 
++# [MOD] mod-v26 drop-marker cost (PATCH_SYSTEM §32). Every dropped card / ore / branch / chest gets a
++# ground glow: one extra Sprite3D (a 128x128 radial texture, unshaded, alpha-blended, ~3 m wide) plus an
++# INFINITE pulse Tween touching its alpha every frame. The beam above it is capped (DROP_BEAMS_MAX = 8);
++# the glow was unconditional, so a horde pile is dozens of extra nodes and draw calls on one screen.
++# Both knobs are ours and neither reads a game setting: your own Options > Graphics stays exactly as you
++# configured it. MOD_DROP_GLOW false = no drop glow at all (item sprite + beam still mark the drop).
++const MOD_DROP_GLOW: = true
++const MOD_DROP_GLOW_MAX: = 8
++
++
+ 
+ const TRAP_DMG_MULT: = 1.8
+ 
+@@ -8532,6 +8550,13 @@ const GEAR_GRADE_COST_DEFAULT: = 0.5
  const GRADE_PITY: = 0.025
  const GRADE_CHANCE_MAX: = 0.75
  const GRADE_PITY_MAX: = 40
@@ -35,7 +52,7 @@ index 9bcf479..8bcb8af 100644
  
  
  
-@@ -8547,6 +8562,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
+@@ -8547,6 +8572,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
  
  static func grade_chance(g: int, pity: int) -> float:
  	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
@@ -45,7 +62,7 @@ index 9bcf479..8bcb8af 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -10331,6 +10349,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
+@@ -10331,6 +10359,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
  
  
  
@@ -65,7 +82,7 @@ index 9bcf479..8bcb8af 100644
  const WING_REFINE_MAX: = 10
  const WING_LEVELS: = [
  	"Tus atributos rinden completos hasta 12", 
-@@ -12100,6 +12131,27 @@ const ALTARS: = {
+@@ -12100,6 +12141,27 @@ const ALTARS: = {
  
  
  
@@ -93,7 +110,7 @@ index 9bcf479..8bcb8af 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -13291,6 +13343,26 @@ const PICKUP_MERGE_EVERY: = 0.5
+@@ -13291,6 +13353,26 @@ const PICKUP_MERGE_EVERY: = 0.5
  const PICKUP_MERGE_CELL: = 2.5
  
  
@@ -120,7 +137,7 @@ index 9bcf479..8bcb8af 100644
  
  
  
-@@ -13705,8 +13777,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -13705,8 +13787,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -145,7 +162,7 @@ index 9bcf479..8bcb8af 100644
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -13743,6 +13829,47 @@ const POWER_DROPS: = {
+@@ -13743,6 +13839,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -318,7 +335,7 @@ index 0999b75..5a5c777 100644
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
-index 36e8c62..cd5f254 100644
+index 36e8c62..65c49cb 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 @@ -275,6 +275,15 @@ func _init() -> void :
@@ -330,7 +347,7 @@ index 36e8c62..cd5f254 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v25 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000"
++const MOD_TAG: = "mod-v26 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -425,7 +442,7 @@ index 2b4567f..010793b 100644
  
  
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/main.gd b/work/60_patches/effective_0.3.4.1/scripts/core/main.gd
-index 2fc384e..02d3745 100644
+index 2fc384e..a5c19b2 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/main.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/main.gd
 @@ -292,6 +292,17 @@ func drop_rate(h: Player) -> float:
@@ -459,7 +476,7 @@ index 2fc384e..02d3745 100644
  	run_stored.clear()
  	run_ymir = 0
  	run_mvps = 0
-@@ -5343,20 +5360,116 @@ func _net_test_host(args: Array) -> bool:
+@@ -5343,20 +5360,119 @@ func _net_test_host(args: Array) -> bool:
  var run_cards: Array = []
  
  
@@ -562,11 +579,14 @@ index 2fc384e..02d3745 100644
 +	_mod_probe_at = mod_now
 +	var mod_f: = FileAccess.open("user://mod_probe_cards.txt", FileAccess.WRITE)
 +	if mod_f != null:
-+		mod_f.store_line("mod-v25 mvp_card_mult=%.2f  chance per MVP kill=%.3f (shipped %.3f)  probe_throttle_ms=%d" % [GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE * GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE, GameData.MOD_PROBE_MS])
++		mod_f.store_line("mod-v26 mvp_card_mult=%.2f  chance per MVP kill=%.3f (shipped %.3f)  probe_throttle_ms=%d" % [GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE * GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE, GameData.MOD_PROBE_MS])
 +		mod_f.store_line("run: hell=%d  danger=%d  time=%d s  mvps_killed=%d  level=%d" % [GameData.hell_level(danger), danger, int(time), run_mvps, player.level])
 +		mod_f.store_line("cards this run: mvp=%d  other=%d  total=%d" % [run_mvp_cards, maxi(0, run_cards.size() - run_mvp_cards), run_cards.size()])
 +		mod_f.store_line("growth: player.cards=%d  equipment.card_bag=%d  horde_won=%d ids" % [player.cards.size(), player.equipment.card_bag.size(), horde_won.size()])
 +		mod_f.store_line("cardlag: events=%d  copies=%d  flushes_not_done=%d  drops_stacked=%d  collect=%d ms  collect_worst=%.2f ms" % [_card_events, _card_copies, _card_copies - _card_events, _card_stacked, _card_us / 1000, float(_card_us_worst) / 1000.0])
++		# [MOD] mod-v26: the marker FX alive right now, next to the live fps - the cheap way to see whether the
++		# glows track the frame time (cap 8 = MOD_DROP_GLOW_MAX; beams are capped by the shipped DROP_BEAMS_MAX).
++		mod_f.store_line("markers: glows=%d/%d  beams=%d  draw_calls=%d  fps=%d  pickups=%d  enemies=%d" % [_drop_glows.filter( func(g): return is_instance_valid(g)).size(), GameData.MOD_DROP_GLOW_MAX, _drop_beams.filter( func(b): return is_instance_valid(b)).size(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), roundi(Engine.get_frames_per_second()), pickups.size(), enemies.size()])
 +		mod_f.store_line("last: %s  mvp=%s  new=%s" % [card_id, str(GameData.is_mvp_card(card_id)), str(is_new)])
 +		mod_f.close()
 +
@@ -577,7 +597,7 @@ index 2fc384e..02d3745 100644
  	if is_new and not menus.auto_pick:
  		_card_window(card_id, true, false)
  	elif is_new:
-@@ -5364,23 +5477,34 @@ func _take_card(card_id: String, at: Vector3) -> void :
+@@ -5364,23 +5480,34 @@ func _take_card(card_id: String, at: Vector3) -> void :
  			tr("Nueva") if slot != "" else tr("Sin ranura: guardada en la bolsa de cartas") if MouseWalk.touch()\
  			else tr("Sin ranura: guardada en la bolsa de cartas (Q)"))
  	else:
@@ -618,7 +638,7 @@ index 2fc384e..02d3745 100644
  	if not GameData.CARDS.has(card_id):
  		return
  	if net.recording():
-@@ -5388,7 +5512,8 @@ func card_label(at: Vector3, card_id: String) -> void :
+@@ -5388,7 +5515,8 @@ func card_label(at: Vector3, card_id: String) -> void :
  	if not loot_popups():
  		return
  	_quiet_number = true
@@ -628,7 +648,7 @@ index 2fc384e..02d3745 100644
  	_quiet_number = false
  
  
-@@ -15281,7 +15406,7 @@ func _kill(e: Enemy) -> void :
+@@ -15281,7 +15409,7 @@ func _kill(e: Enemy) -> void :
  		titles.mvp_feats(self)
  
  
@@ -637,7 +657,7 @@ index 2fc384e..02d3745 100644
  	if crumbs > 0:
  		for i in crumbs:
  			gain_material("star_crumb")
-@@ -15301,7 +15426,7 @@ func _kill(e: Enemy) -> void :
+@@ -15301,7 +15429,7 @@ func _kill(e: Enemy) -> void :
  
  
  		_drop_ore(e.position, _mat_count(GameData.GOLD_PORING_ORES, mats))
@@ -646,7 +666,7 @@ index 2fc384e..02d3745 100644
  			gain_material("star_crumb")
  			number(e.position + Vector3(0, 2.6, 0), tr("¡Star Crumb!"), GameData.POTENTIAL_TIERS[2].color, true)
  		if not training and randf() < GameData.GOLD_PORING_COIN * drop:
-@@ -15366,6 +15491,13 @@ func _kill(e: Enemy) -> void :
+@@ -15366,6 +15494,13 @@ func _kill(e: Enemy) -> void :
  		card = "" if pool.is_empty() else str(pool.pick_random())
  
  
@@ -660,7 +680,7 @@ index 2fc384e..02d3745 100644
  	if not boss_card:
  		card_chance /= split
  
-@@ -15543,6 +15675,10 @@ func _found_unique(id: String) -> Dictionary:
+@@ -15543,6 +15678,10 @@ func _found_unique(id: String) -> Dictionary:
  
  
  func _wings_due(h: Player) -> bool:
@@ -671,7 +691,35 @@ index 2fc384e..02d3745 100644
  	return not (Save.tower_wings() if h == player else h.profile.get("tower_wings", []) as Array).has(h.class_id)
  
  
-@@ -17480,17 +17616,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
+@@ -17131,6 +17270,12 @@ func _pop(p: Dictionary, from: Vector3, to: Vector3, height: float) -> void :
+ 
+ 
+ var _drop_beams: Array = []
++
++
++# [MOD] mod-v26: live drop glows, pruned exactly like _drop_beams (a glow is a child of the item sprite,
++# so it dies with the pickup). Counted into user://mod_probe_cards.txt by _probe_cards.
++var _drop_glows: Array = []
++
+ func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float) -> void :
+ 
+ 
+@@ -17138,7 +17283,14 @@ func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float
+ 
+ 	if beam_height > 0.0 and _drop_beams.size() < GameData.DROP_BEAMS_MAX and own_fx_alpha > 0.01:
+ 		_drop_beams.append(Vfx.beam(s, Vector3(0, ground_y, 0), color, beam_height))
++
++	# [MOD] mod-v26: the glow is the expensive half of a drop marker - one Sprite3D plus one endless Tween
++	# per dropped item, uncapped. A cap is all this needs; the shipped lines below stay exactly as they are.
++	_drop_glows = _drop_glows.filter( func(g): return is_instance_valid(g))
++	if not GameData.MOD_DROP_GLOW or _drop_glows.size() >= GameData.MOD_DROP_GLOW_MAX:
++		return
+ 	var glow: = Vfx.ground_glow(s, Vector3(0, ground_y, 0), 0.9 + beam_height * 0.12, Color(color, 0.55))
++	_drop_glows.append(glow)
+ 	var tw: = glow.create_tween().set_loops()
+ 	tw.tween_property(glow, "modulate:a", 0.2, 0.7).set_trans(Tween.TRANS_SINE)
+ 	tw.tween_property(glow, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
+@@ -17480,17 +17632,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
  		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
  	if e.def.get("elite", false):
  		if randf() < GameData.POWER_ELITE_CHANCE:
@@ -715,7 +763,7 @@ index 2fc384e..02d3745 100644
  	_drop_item(at, "power", id, "item_" + id)
  
  
-@@ -17721,7 +17878,7 @@ func _break_prop(e: Enemy) -> void :
+@@ -17721,7 +17894,7 @@ func _break_prop(e: Enemy) -> void :
  	if randf() < float(loot.potion):
  		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
  	if randf() < float(loot.power):
@@ -724,7 +772,7 @@ index 2fc384e..02d3745 100644
  	elif randf() < float(loot.branch):
  		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
  
-@@ -18418,7 +18575,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
+@@ -18418,7 +18591,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
  	damage_by = null
  
  
@@ -773,7 +821,7 @@ index 2fc384e..02d3745 100644
  	var key: = sprite_key if sprite_key != "" else ("item_card" if kind == "card" else "item_potion")
  	var spr: = RoAssets.sprite([key])
  	var s: = Sprite3D.new()
-@@ -18906,11 +19104,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
+@@ -18906,11 +19120,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
  		"card":
  
  
@@ -812,7 +860,7 @@ index 60ca0fa..26c9509 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/player.gd b/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
-index 15ec2fe..1d2e2f7 100644
+index 15ec2fe..a9bf0de 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -852,7 +900,7 @@ index 15ec2fe..1d2e2f7 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v25 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000"
++const MOD_TAG: = "mod-v26 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8"
 +
  
  signal leveled_up

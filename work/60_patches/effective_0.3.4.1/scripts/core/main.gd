@@ -5458,11 +5458,14 @@ func _probe_cards(card_id: String, is_new: bool) -> void :
 	_mod_probe_at = mod_now
 	var mod_f: = FileAccess.open("user://mod_probe_cards.txt", FileAccess.WRITE)
 	if mod_f != null:
-		mod_f.store_line("mod-v25 mvp_card_mult=%.2f  chance per MVP kill=%.3f (shipped %.3f)  probe_throttle_ms=%d" % [GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE * GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE, GameData.MOD_PROBE_MS])
+		mod_f.store_line("mod-v26 mvp_card_mult=%.2f  chance per MVP kill=%.3f (shipped %.3f)  probe_throttle_ms=%d" % [GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE * GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE, GameData.MOD_PROBE_MS])
 		mod_f.store_line("run: hell=%d  danger=%d  time=%d s  mvps_killed=%d  level=%d" % [GameData.hell_level(danger), danger, int(time), run_mvps, player.level])
 		mod_f.store_line("cards this run: mvp=%d  other=%d  total=%d" % [run_mvp_cards, maxi(0, run_cards.size() - run_mvp_cards), run_cards.size()])
 		mod_f.store_line("growth: player.cards=%d  equipment.card_bag=%d  horde_won=%d ids" % [player.cards.size(), player.equipment.card_bag.size(), horde_won.size()])
 		mod_f.store_line("cardlag: events=%d  copies=%d  flushes_not_done=%d  drops_stacked=%d  collect=%d ms  collect_worst=%.2f ms" % [_card_events, _card_copies, _card_copies - _card_events, _card_stacked, _card_us / 1000, float(_card_us_worst) / 1000.0])
+		# [MOD] mod-v26: the marker FX alive right now, next to the live fps - the cheap way to see whether the
+		# glows track the frame time (cap 8 = MOD_DROP_GLOW_MAX; beams are capped by the shipped DROP_BEAMS_MAX).
+		mod_f.store_line("markers: glows=%d/%d  beams=%d  draw_calls=%d  fps=%d  pickups=%d  enemies=%d" % [_drop_glows.filter( func(g): return is_instance_valid(g)).size(), GameData.MOD_DROP_GLOW_MAX, _drop_beams.filter( func(b): return is_instance_valid(b)).size(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), roundi(Engine.get_frames_per_second()), pickups.size(), enemies.size()])
 		mod_f.store_line("last: %s  mvp=%s  new=%s" % [card_id, str(GameData.is_mvp_card(card_id)), str(is_new)])
 		mod_f.close()
 
@@ -17267,6 +17270,12 @@ func _pop(p: Dictionary, from: Vector3, to: Vector3, height: float) -> void :
 
 
 var _drop_beams: Array = []
+
+
+# [MOD] mod-v26: live drop glows, pruned exactly like _drop_beams (a glow is a child of the item sprite,
+# so it dies with the pickup). Counted into user://mod_probe_cards.txt by _probe_cards.
+var _drop_glows: Array = []
+
 func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float) -> void :
 
 
@@ -17274,7 +17283,14 @@ func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float
 
 	if beam_height > 0.0 and _drop_beams.size() < GameData.DROP_BEAMS_MAX and own_fx_alpha > 0.01:
 		_drop_beams.append(Vfx.beam(s, Vector3(0, ground_y, 0), color, beam_height))
+
+	# [MOD] mod-v26: the glow is the expensive half of a drop marker - one Sprite3D plus one endless Tween
+	# per dropped item, uncapped. A cap is all this needs; the shipped lines below stay exactly as they are.
+	_drop_glows = _drop_glows.filter( func(g): return is_instance_valid(g))
+	if not GameData.MOD_DROP_GLOW or _drop_glows.size() >= GameData.MOD_DROP_GLOW_MAX:
+		return
 	var glow: = Vfx.ground_glow(s, Vector3(0, ground_y, 0), 0.9 + beam_height * 0.12, Color(color, 0.55))
+	_drop_glows.append(glow)
 	var tw: = glow.create_tween().set_loops()
 	tw.tween_property(glow, "modulate:a", 0.2, 0.7).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(glow, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
