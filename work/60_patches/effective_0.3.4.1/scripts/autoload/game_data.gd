@@ -2777,6 +2777,19 @@ const BLOODY_BOSSES: = ["angeling", "vagabond_wolf", "bloody_knight"]
 
 
 
+# [MOD] mod-v31 branch cadence (PATCH_SYSTEM §37). Two multipliers on the three shipped branch chances -
+# MOD_BLOODY_MULT on BLOODY_BRANCH_CHANCE *and* ELITE_BLOODY_CHANCE (one term in main.gd:_drop_specials) and
+# MOD_DEAD_MULT on DEAD_BRANCH_CHANCE (the shipped `elif` of the same roll) and on PROPS[].branch
+# (main.gd:_break_prop, wood 0.03 / steel 0.06 - boxes only ever drop a Dead Branch). 2.0 = +100 %: at hell 15
+# a Bloody Branch every ~41 s instead of ~83 s, a Dead Branch every ~5 s instead of ~10 s; 1.0 = shipped odds.
+# They are multipliers and not new absolute chances so that a developer retune of the base const still moves
+# our rate by the same factor.
+const MOD_BLOODY_MULT: = 2.0
+const MOD_DEAD_MULT: = 2.0
+
+
+
+
 
 const ARROWS: = {
 	"arrow": {"name": "Arrow", "element": "neutral"}, 

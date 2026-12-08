@@ -10,6 +10,27 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-08** — **mod v31: branch cadence ×2 (built `b2d2bc6fd87f4289…`, NOT installed)** — the ask from the old
+study on the two branches (`.scratch/OLD_SESSION_STUDY_bloody_and_dead_branch.md`) came back with a number:
+"about 75 %-100 % increase so that uptime is higher and melee units can have something to attack". Shipped at the
+top of that range: `MOD_BLOODY_MULT = 2.0` / `MOD_DEAD_MULT = 2.0` (`game_data.gd:2787`), three call sites scaled
+in place — the kill roll (`main.gd:17624` + the `elif` at `:17631`, so Bloody and Dead) and the prop-box term
+(`:17937`, wood 0.03 → 0.06, steel 0.06 → 0.12; a box never drops Bloody). Multipliers on the shipped consts, not
+new absolute chances, so a developer retune of `BLOODY_BRANCH_CHANCE` moves our rate by the same factor instead of
+being overwritten. Three rewritten shipped lines → three `lint-allow.txt` rows; the knob is applied **inside**
+`any.call()`, i.e. before the crowd-fuse exponent, so a fused blob does not dilute the increase back out.
+
+Two properties worth knowing before the play-test, both from the code, not from the model: the Dead Branch's 12
+mobs go through the ordinary crowd gate (`main.gd:7218`, cap 120 / `HORDE_CAP` 100, and `spawn_room` is declared
+and never assigned so it is always 0), so on a full screen a Dead Branch still spawns nothing — the knob converts
+*empty* moments into targets and cannot over-stock the arena, which is exactly the melee-starvation case. The
+Bloody Branch does get the crowd cap waived (`"boss": "summoner"` species), and while it lives it holds the `boss`
+slot (`:17819`), which is the same flag that freezes the Golden Poring (`:20544`) and Antonio (`:20558`) timers:
+×2 Bloody ≈ twice as much of the run with the runner timer frozen, nothing else about the runner changed. Analysis
+and the cadence table: **§37**; new probe `user://mod_probe_branch.txt` (picks, EMA mean gap, picks/hour, both
+mults) is read by `./play.sh --probe`; play-test row in `PLAN.md` §1.
+
+---
 **2026-12-08** — **mod v30: a shooter on its hold line is handed the dodges it is waiting for (built
 `7aeed0798a9aae36…`, NOT installed)** — the report came back from the first play-test of v29: "I'm still seeing
 the brown mobs that doesn't try to come to me", and "even if I remove the gear that procs Lex Aeterna, still same

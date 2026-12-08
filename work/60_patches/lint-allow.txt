@@ -97,3 +97,11 @@ func card_label(at: Vector3, card_id: String) -> void :
 			for i in maxi(1, int(p.get("value", 1))):
 				_take_card(str(p.id), (p.node as Node3D).position)
 						give_card(h, str(p.id))
+# mod-v31 (core/main.gd, branch cadence - PATCH_SYSTEM §37). Three shipped roll statements keep their shape and
+# gain one factor each: the branch chances are the only balance in this area that is a plain const, so scaling
+# them in place is the shortest honest knob. The multiplier is a MOD_* const, so a developer retune of the base
+# chance still moves our rate by the same factor instead of being silently overwritten. These rows are the three
+# shipped statements whose TEXT changes:
+	var bloody: float = GameData.ELITE_BLOODY_CHANCE if e.def.get("elite", false) else GameData.BLOODY_BRANCH_CHANCE
+	elif randf() < any.call(GameData.DEAD_BRANCH_CHANCE * special_mult * drop):
+	elif randf() < float(loot.branch):

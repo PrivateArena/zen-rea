@@ -89,6 +89,12 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §36.2 | The colour: brown is a *young* mob, red is an *old* one | [docs/mod-designs-v30-ranged-standoff.md#362-the-colour-brown-is-a-young-mob-red-is-an-old-one--nothing-to-do-with-the-ring] |
 | §36.3 | The knob — one bool, one inserted branch, zero rewritten lines | [docs/mod-designs-v30-ranged-standoff.md#363-the-knob--one-bool-one-inserted-branch-zero-rewritten-lines] |
 | §36.4 | Verification | [docs/mod-designs-v30-ranged-standoff.md#364-verification] |
+| §37 | mod v31 — branches twice as often, so the melee bodies have something to hit (built `b2d2bc6fd87f4289…`, not installed) | [docs/mod-designs-v31-branch-rate.md#37-mod-v31--branches-twice-as-often-so-the-melee-bodies-have-something-to-hit] |
+| §37.1 | What ships: three roll sites, one `elif` chain, and a fuse that dilutes them | [docs/mod-designs-v31-branch-rate.md#371-what-ships-three-roll-sites-one-elif-chain-and-a-fuse-that-dilutes-them] |
+| §37.2 | The knob — two consts, three rewritten lines, one probe | [docs/mod-designs-v31-branch-rate.md#372-the-knob--two-consts-three-rewritten-lines-one-probe] |
+| §37.3 | Why the two knobs cost different things | [docs/mod-designs-v31-branch-rate.md#373-why-the-two-knobs-cost-different-things] |
+| §37.4 | Deliberately not touched | [docs/mod-designs-v31-branch-rate.md#374-deliberately-not-touched] |
+| §37.5 | Verification | [docs/mod-designs-v31-branch-rate.md#375-verification] |
 
 ## Where a new finding goes
 

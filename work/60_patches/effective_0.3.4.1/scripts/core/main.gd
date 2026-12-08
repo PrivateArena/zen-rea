@@ -17621,14 +17621,14 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
 		for h in heroes:
 			if h != player and net.is_remote(h) and randf() < chance * (doomed if h.doom else 1.0):
 				net.send_got(h, "tame", e.id)
-	var bloody: float = GameData.ELITE_BLOODY_CHANCE if e.def.get("elite", false) else GameData.BLOODY_BRANCH_CHANCE
+	var bloody: float = (GameData.ELITE_BLOODY_CHANCE if e.def.get("elite", false) else GameData.BLOODY_BRANCH_CHANCE) * GameData.MOD_BLOODY_MULT
 
 
 	if horde:
 		bloody = 0.0
 	if randf() < any.call(bloody * special_mult * drop):
 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "bloody", "item_bloody_branch")
-	elif randf() < any.call(GameData.DEAD_BRANCH_CHANCE * special_mult * drop):
+	elif randf() < any.call(GameData.DEAD_BRANCH_CHANCE * GameData.MOD_DEAD_MULT * special_mult * drop):
 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
 	if e.def.get("elite", false):
 		if randf() < GameData.POWER_ELITE_CHANCE:
@@ -17753,9 +17753,48 @@ func _emote_offset(target: Node3D, spr: RoSprite, idx: int) -> Vector3:
 
 
 
+# [MOD] mod-v31 branch cadence probe (PATCH_SYSTEM §37). The shipped odds now carry MOD_BLOODY_MULT /
+# MOD_DEAD_MULT, so the play-test needs the real cadence, measured off the run clock: picks, mean gap and
+# picks/hour per kind. `smoke_stats` already counts uses; this only turns them into a timing a human can read.
+# A gap is only paid when the clock moved forward, and a rewound clock zeroes that kind's series, so a new run
+# cannot inherit the previous run's mean.
+var mod_branch_picks: = {"bloody": 0, "dead": 0}
+var mod_branch_last: = {"bloody": -1.0, "dead": -1.0}
+var mod_branch_gap: = {"bloody": 0.0, "dead": 0.0}
+var mod_branch_prev: = {"bloody": 0.0, "dead": 0.0}
+
+
+func _mod_branch_line(kind: String) -> String:
+	return "%s=%d  mean_gap=%6.1fs  last_gap=%6.1fs  per_hour=%5.1f  clock=%5.0fs" % [kind, int(mod_branch_picks.get(kind, 0)), float(mod_branch_gap.get(kind, 0.0)), float(mod_branch_prev.get(kind, 0.0)), 3600.0 * int(mod_branch_picks.get(kind, 0)) / maxf(1.0, time), time]
+
+
+func _mod_branch_probe(kind: String) -> void :
+	var last: = float(mod_branch_last.get(kind, -1.0))
+	var gap: = 0.0
+	if last > time:
+		mod_branch_picks[kind] = 0
+		mod_branch_gap[kind] = 0.0
+		last = -1.0
+	if last >= 0.0 and time > last:
+		gap = time - last
+		var mean: = float(mod_branch_gap.get(kind, 0.0))
+		mod_branch_gap[kind] = gap if mean <= 0.0 else mean * 0.75 + gap * 0.25
+	mod_branch_prev[kind] = gap
+	mod_branch_picks[kind] = int(mod_branch_picks.get(kind, 0)) + 1
+	mod_branch_last[kind] = time
+	var s: = "%s | %s  [mult bloody=%.2f dead=%.2f]" % [_mod_branch_line("bloody"), _mod_branch_line("dead"), GameData.MOD_BLOODY_MULT, GameData.MOD_DEAD_MULT]
+	print("MODPROBE branch ", s)
+	var f: = FileAccess.open("user://mod_probe_branch.txt", FileAccess.WRITE)
+	if f != null:
+		f.store_string(s + "\n" + Time.get_datetime_string_from_system() + "\n")
+		f.close()
+
+
 func use_branch(kind: String, by: Player = null) -> void :
 	var who: Player = by if by != null and is_instance_valid(by) else player
 	smoke_stats[kind] += 1
+	# [MOD] mod-v31 cadence probe (PATCH_SYSTEM §37)
+	_mod_branch_probe(kind)
 	emote(who, "surprise")
 	if kind == "bloody":
 		var id: String = GameData.BLOODY_BOSSES.pick_random()
@@ -17895,7 +17934,7 @@ func _break_prop(e: Enemy) -> void :
 		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
 	if randf() < float(loot.power):
 		_drop_power(map.random_point_around(e.position, 0.8), GameData.mod_power_pick())
-	elif randf() < float(loot.branch):
+	elif randf() < float(loot.branch) * GameData.MOD_DEAD_MULT:
 		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
 
 
