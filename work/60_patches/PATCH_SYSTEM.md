@@ -77,7 +77,7 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §34.3 | The three that go, and what does *not* go with them | [docs/mod-designs-v28-kafra-walk.md#343-the-three-that-go-and-what-does-not-go-with-them] |
 | §34.4 | Deliberately not touched | [docs/mod-designs-v28-kafra-walk.md#344-deliberately-not-touched] |
 | §34.5 | Verification | [docs/mod-designs-v28-kafra-walk.md#345-verification] |
-| §35 | mod v29 — the Tide wave's Kyrie shield: a deadline for a stalled wave mob (built `6d6e5c2715f31984…`, not installed) | [docs/mod-designs-v29-tide-unstick.md#35-mod-v29--a-wave-mob-that-cannot-march-must-not-be-un-killable-forever-built-6d6e5c2715f31984-not-installed] |
+| §35 | mod v29 — the wave's Kyrie shield gets a duration knob, defaulted to one frame (built `ba22e63652a3da36…`, not installed) | [docs/mod-designs-v29-tide-unstick.md#35-mod-v29--the-waves-kyrie-shield-gets-a-duration-knob-defaulted-to-one-frame-built-ba22e63652a3da36-not-installed] |
 | §35.1 | What the Tide ships: an infinite damage pool, released only by the march | [docs/mod-designs-v29-tide-unstick.md#351-what-the-tide-ships-an-infinite-damage-pool-released-only-by-the-march] |
 | §35.2 | The fault: two `return`s sit above the release, and one CC cycle is longer than the crossing | [docs/mod-designs-v29-tide-unstick.md#352-the-fault-two-returns-sit-above-the-release-and-one-cc-cycle-is-longer-than-the-crossing] |
 | §35.3 | Why the colour reads brown/pink-brown, and never the Furia red | [docs/mod-designs-v29-tide-unstick.md#353-why-the-colour-reads-brownpink-brown-and-never-the-furia-red] |

@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
-index 9bcf479..fb633d9 100644
+index 9bcf479..e664317 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 @@ -2269,9 +2269,17 @@ const COSMETIC_RARITY: = {
@@ -110,7 +110,7 @@ index 9bcf479..fb633d9 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -12430,6 +12492,21 @@ const HORDE_AGE_SURE: = 8.0
+@@ -12430,6 +12492,26 @@ const HORDE_AGE_SURE: = 8.0
  const HORDE_AGE_OUTRUN: = 1.1
  
  
@@ -122,17 +122,22 @@ index 9bcf479..fb633d9 100644
 +# march branch is also its only movement) and every hit is eaten by kyrie (main.gd:8026) for the rest of the
 +# run. A CC lasts up to STATUS_MAX_TIME (4.0) x status duration and re-applies after STATUS_RESIST_TIME (3.0),
 +# i.e. the wave's own 2.6 s of march (A.tide_length / A.tide_speed) never fits in a clean window.
-+# MOD_TIDE_UNSTUCK drops the shield on a deadline instead of on march completion; the mob keeps marching,
-+# keeps its kyrie look while the deadline is open, and stays un-killable during the crossing itself.
-+# MOD_TIDE_UNSTUCK = false (or ./build.sh --restore) = the shipped behaviour, line for line.
++# MOD_TIDE_UNSTUCK drops the shield on a deadline instead of on march completion, and MOD_TIDE_SHIELD *is*
++# that deadline: game-seconds from the spawn (on World.time, the clock the march itself consumes), not a bonus
++# on top of the crossing. 0.0 / 0.01 = the shield dies on the wave mob's first tick: one frame (~16 ms at 60 fps)
++# is the physical floor, there is nothing below it to win. 2.615 = the shipped crossing time, 8.6 = crossing + one
++# control-status. MOD_TIDE_UNSTUCK = false (or ./build.sh --restore) = the shipped behaviour, line for line.
++# The default is the player's ask - "is it possible to make it last like 0.01 s?" - so a wave is killable from
++# the first hit; the crossing still happens and a wave mob still hurts you if it touches you
++# (horde_arcade.gd:588-591).
 +const MOD_TIDE_UNSTUCK: = true
-+const MOD_TIDE_GRACE: = 6.0
++const MOD_TIDE_SHIELD: = 0.01
 +
 +
  
  static func horde_level(bars: Dictionary) -> int:
  	var n: = 0
-@@ -13291,6 +13368,26 @@ const PICKUP_MERGE_EVERY: = 0.5
+@@ -13291,6 +13373,26 @@ const PICKUP_MERGE_EVERY: = 0.5
  const PICKUP_MERGE_CELL: = 2.5
  
  
@@ -159,7 +164,7 @@ index 9bcf479..fb633d9 100644
  
  
  
-@@ -13705,8 +13802,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -13705,8 +13807,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -184,7 +189,7 @@ index 9bcf479..fb633d9 100644
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -13743,6 +13854,47 @@ const POWER_DROPS: = {
+@@ -13743,6 +13859,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -232,7 +237,7 @@ index 9bcf479..fb633d9 100644
  const SKILL_POWERS: = {
  
  	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 
-@@ -14014,6 +14166,13 @@ const KAFRA_WALK_OPTS: = {
+@@ -14014,6 +14171,13 @@ const KAFRA_WALK_OPTS: = {
  	"golden": {"name": "Poring Dorado", "icon": "gold_coin", "color": Color(0.85, 0.6, 0.1), "desc": "Aparece un Poring Dorado con tesoro: ¡atrápalo antes de que escape!"}, 
  	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
  }
@@ -522,17 +527,17 @@ index e599bc0..257c527 100644
  	* (GameData.PRIDE_CARD if world.pride_on() else 1.0):
  		world._drop_item(at + Vector3(0.6, 0, 0), "card", card)
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd b/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd
-index 6df592c..4a45737 100644
+index 6df592c..cab3d12 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd
 @@ -574,6 +574,10 @@ func _tide(w: World, h: Player, k: float) -> void :
  
  			e.kyrie = 1e+30
  			e.set_kyrie(true)
-+			# [MOD] §35 a release deadline on the run clock (the same one enemy.gd compares `born` to). The
-+			# march needs `run` seconds of *uninterrupted* walking, so the deadline is that plus our grace.
++			# [MOD] §35 a release deadline on the run clock (the same one enemy.gd compares `born` to), measured
++			# from the spawn - so MOD_TIDE_SHIELD 0.01 really is 0.01 s and not 0.01 s under the crossing time.
 +			if GameData.MOD_TIDE_UNSTUCK:
-+				e.set_meta("tide_due", w.time + run + GameData.MOD_TIDE_GRACE)
++				e.set_meta("tide_due", w.time + GameData.MOD_TIDE_SHIELD)
  			_tide_mobs.append(e)
  		w.spawn_room = 0
  		w.play_sound("fury", 0.2, -4.0)
