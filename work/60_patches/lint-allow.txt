@@ -105,3 +105,14 @@ func card_label(at: Vector3, card_id: String) -> void :
 	var bloody: float = GameData.ELITE_BLOODY_CHANCE if e.def.get("elite", false) else GameData.BLOODY_BRANCH_CHANCE
 	elif randf() < any.call(GameData.DEAD_BRANCH_CHANCE * special_mult * drop):
 	elif randf() < float(loot.branch):
+# mod-v32 (autoload/game_data.gd): the two new rate knobs scale the SHIPPED base consts in place instead of
+# multiplying at the call sites, so the Bestiary odds panel and every roll site read the same number.
+# These five rows are the only shipped statements whose text changes; nothing else moved. Retune by
+# editing MOD_LEGEND_MULT / MOD_UNIQUE_MULT, never these rows - if a future patch retunes one of them,
+# layer_diff will flag it as a conflict, and the fix is to put the developer's new literal on the left of
+# the * instead of dropping the knob.
+const UNIQUE_MVP_CHANCE: = 0.017
+const UNIQUE_BOSS_CHANCE: = 0.0012
+const KARMA_UNIQUE_CHANCE: = 0.017
+const LEGENDARY_CHANCE: = 0.0075
+const ELITE_LEGENDARY_CHANCE: = 0.0008

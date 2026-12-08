@@ -10452,12 +10452,22 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
 
 
 const LEGEND_SOUL_PRICE: = 10
-const UNIQUE_MVP_CHANCE: = 0.017
-const UNIQUE_BOSS_CHANCE: = 0.0012
+# [MOD] mod-v32: the one knob for Unique gear drop rate, applied to the three base chances below.
+# Shipped (0.3.4.1) is MVP 0.017 / boss Treasure Box 0.0012 / Karma route 0.017, and each of those is
+# then scaled by unique_mult(danger) (UNIQUE_HELL_MULT x2 in Hell + HELL_UNIQUE_STEP per late-Hell tier)
+# and cut to xUNIQUE_OWNED_MULT once the whole party already owns that Unique - none of which this knob
+# touches. Scaled inside the const rather than at the three call sites (main.gd:5587/15578/19052,
+# karma.gd:355) so the Bestiary odds panel, which reads these same consts at bestiary.gd:987/989/1055,
+# keeps telling the truth. Why: a Unique sells for LEGEND_COINS.unique = 3 legendary coins
+# (core/equipment.gd:1332-1334, the coin Altair's Star Smith eats) and a Unique already occupies its own
+# LOADOUT_MAX_UNIQUE slot, so a duplicate Unique is worth nothing but coins - exactly the thing to farm.
+const MOD_UNIQUE_MULT: = 4.0
+const UNIQUE_MVP_CHANCE: = 0.017 * MOD_UNIQUE_MULT
+const UNIQUE_BOSS_CHANCE: = 0.0012 * MOD_UNIQUE_MULT
 
 
 
-const KARMA_UNIQUE_CHANCE: = 0.017
+const KARMA_UNIQUE_CHANCE: = 0.017 * MOD_UNIQUE_MULT
 const UNIQUE_HELL_MULT: = 2.0
 
 
@@ -11064,9 +11074,18 @@ const U_CLONE_NAMES: = {"bowling_bash": "Seyren", "sonic_blow": "Eremes", "cart_
 
 
 
-const LEGENDARY_CHANCE: = 0.0075
+# [MOD] mod-v32: the one knob for base legendary rate. LEGENDARY_CHANCE is the whole normal-drop term
+# (every chest/kill roll in Equipment.roll_item(), core/equipment.gd:812) and ELITE_LEGENDARY_CHANCE the
+# elite term; scaling both consts raises only the BASE, while the additive legend_bonus - the Altar of
+# Loki's +0.5% (ALTARS.loki.mods.legend) and GameData.danger_legend(danger) - is deliberately left
+# exactly as shipped, so no altar is buffed here. Nothing in the UI reads LEGENDARY_CHANCE, so the
+# HUD's "Legendarios +x%" (hud.gd:3072, which prints legend_bonus) still reports the bonus alone.
+# Note the shipped 0.3.0 set-gate (LEGENDARY_REDIRECT, equipment.gd:861) still voids a big slice of these
+# rolls on a normal map - untouched by v32, findings + the -32 % number: docs PATCH_SYSTEM §38.2.
+const MOD_LEGEND_MULT: = 4.0
+const LEGENDARY_CHANCE: = 0.0075 * MOD_LEGEND_MULT
 
-const ELITE_LEGENDARY_CHANCE: = 0.0008
+const ELITE_LEGENDARY_CHANCE: = 0.0008 * MOD_LEGEND_MULT
 
 
 const SKILL_BURST_RADIUS: = 1.6

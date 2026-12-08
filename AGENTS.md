@@ -8,7 +8,7 @@ lives, the commands, the house rules. Everything else moved out on 2026-12-05:
 | --- | --- |
 | `CHANGELOG.md` | the dated diary (what shipped, which pack, which sha). Append on top, never rewrite. |
 | `PLAN.md` | the ordered todo list, including what is waiting on a human play-test. |
-| `work/60_patches/docs/*.md` | the findings, §1–§37, split by topic; `PATCH_SYSTEM.md` is the §→file index. §7 balance map, §20/§22.3 the pipeline, §22/§29 the layer model, §27/§29 the 0.3.x updates, §30 the batching, §31 the save move, §32 the drop-marker cap, §33 the death-cosmetic vanish, §34 the Kafra offer whitelist, §35 the Tide Kyrie deadline, §36 the ranged stand-off, §37 the branch cadence. |
+| `work/60_patches/docs/*.md` | the findings, §1–§38, split by topic; `PATCH_SYSTEM.md` is the §→file index. §7 balance map, §20/§22.3 the pipeline, §22/§29 the layer model, §27/§29 the 0.3.x updates, §30 the batching, §31 the save move, §32 the drop-marker cap, §33 the death-cosmetic vanish, §34 the Kafra offer whitelist, §35 the Tide Kyrie deadline, §36 the ranged stand-off, §37 the branch cadence, §38 the legendary/unique base rate + the 0.3.0 set-gate. |
 | `work/60_patches/SWORD_WINGS_FARM_GUIDE.md` | the tier-`slots` item bug + the Endless Tower wings farm. |
 | `/media/jang/home/PortableApp/re/PROJECT_OVERVIEW.md` | the RE environment itself. |
 

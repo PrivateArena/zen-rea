@@ -10,6 +10,64 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-08** — **mod v32: the base legendary rate ×4 and the Unique rate ×4, and the 0.3.0 set-gate that had
+been eating a third of them (built + installed `b354ca450df12af9…`)** — the report was a feeling with two numbers
+under it: "back then there were runs that I got 50-100+ legendary, now it feels a bit off", a 40:06 Mjolnir Dead
+Pit · Hell 15 · Hard · Frenzy ×2 · Stalker clear carrying **Legendary (21)**, against about **7 pieces per 10 min**
+now. Full write-up **§38**.
+
+**Nothing in the rate table moved.** `LEGENDARY_CHANCE 0.0075`, `ELITE_LEGENDARY_CHANCE 0.0008`,
+`LEGENDARY_MIN_TIME 200.0`, `HELL_LEGEND_* 0.0008` are byte-identical across all five pristine tags we hold
+(`git show v0.2.3-decompiled … v0.3.4.1-decompiled`), and so is `ALTARS.loki.mods.legend: 0.005` — Loki has been
+worth **+0.5 %** since 0.2.3 (§38.1). What 0.3.0 actually shipped is a *discard*, new in
+`equipment.gd:861-867` with no 0.2.12 equivalent: a legendary picked from the general pool whose set is not
+whitelisted for the current map (`STAGE_SETS`, 1-2 of the 15 gated sets) is thrown away with probability
+`1 - LEGENDARY_REDIRECT` = **0.7**. Counted out of the live tables, not simulated: 60 of the 86 general-pool
+legendaries are set pieces and 56 of those 86 are off-map on a typical stage, so 65.1 % × 70 % = **45.6 % of
+general-pool wins are voided**, and that pool carries 70 % of all wins (`LEGENDARY_WEAPON_SHARE 0.3`) = **≈32 %
+of every legendary a normal map produces never reaches the floor** (§38.2).
+
+**The player's own diagnosis was right about the effect and wrong about the number, and both are recorded.**
+"before, picking up Altar of Loki +2 %, now it's +0.5 %" — the HUD figure is `legend_bonus` (`hud.gd:3072`),
+which is *additive*: `danger_legend(danger) + FEATURED_LEGEND` at `main.gd:2097` plus **0.005 per Loki taken**
+(`altars.gd:596`). A +2 % reading is therefore four to five Loki altars in one run, which `ALTAR_MAX: = 5` still
+allows and which the 0.3.0 `Temple.weight()` decays (`ALTAR_REPEAT_K 0.6` per copy already drawn, `ALTAR_LAST_K`
+0.2 if it was last, four new tier-gated altars in the pool) now make rare. Stacking died; the value never lived.
+The verdict stood anyway: *"only increase the base rate of legendary and unique gears, leave the altar alone to
+keep changes minimal"* (§38.3).
+
+**Shape: two consts, five rewritten lines, zero call sites.** `MOD_LEGEND_MULT: = 4.0` and
+`MOD_UNIQUE_MULT: = 4.0` (`game_data.gd`, next to the consts they modulate) scale the shipped consts **in
+place** — `LEGENDARY_CHANCE 0.0075 → 0.03`, `ELITE_LEGENDARY_CHANCE 0.0008 → 0.0032`, `UNIQUE_MVP_CHANCE 0.017
+→ 0.068`, `UNIQUE_BOSS_CHANCE 0.0012 → 0.0048`, `KARMA_UNIQUE_CHANCE 0.017 → 0.068`. Not a multiplier at the roll
+site, because the Bestiary odds panel reads those same consts (`bestiary.gd:987/989/1055`) and would print a
+number the game no longer uses — the `MOD_REFINE_MULT` rule (§25): every percentage shown stays true.
+`legend_bonus` is untouched, so **no altar is buffed here**, exactly as instructed. Verified by headless Godot:
+`legend=0.03 elite=0.0032 mvp=0.068 boss=0.0048`; the `--deep` decompile returns all five lines as expressions
+(`verify/rt/game_data/game_data.gd:11073`) because GDScript does not fold a const expression.
+
+**Uniques are the coin knob, and that is the stated goal.** `LEGEND_COINS = {"legendary": 1, "unique": 3}`
+(`equipment.gd:1332-1337`) — one Unique sold is three Altair coins, `LOADOUT_MAX_UNIQUE: = 1` means the second
+one is worth nothing but coins, and Altair's Star Smith level 5 costs 3000 of them, so ×4 uniques ≈ ×4 the
+biggest single coin source per MVP clear (§38.5). Left as shipped: the altar table, `LEGENDARY_REDIRECT`,
+`LEGENDARY_MIN_TIME`, `UNIQUE_OWNED_MULT` / `UNIQUE_HELL_MULT` (they ride on top), `LEGEND_COINS` (§38.6).
+
+**Play-test must be measured at a fixed map, danger, Hell and time.** `legend_chance` is one expression whose
+base is now 4× while its bonus term is not, so a bonus-heavy deep-Hell build gains proportionally less than a
+fresh one, and `LEGENDARY_MIN_TIME` still forbids any legendary before 3:20 — a 10-min run spends a third of
+itself outside the window (§38.8). Two knobs are queued against the next verdict, not shipped (PLAN §1.5):
+`MOD_LEGEND_MIN_TIME` (kill the 200 s lockout — the highest-value change for short farming runs) and the gate
+itself, where `LEGENDARY_REDIRECT 0.3 → 1.0` is worth 1.47×, more than a third of the ×4. If 28-per-10-min overshoots, the
+fix is one number on `MOD_LEGEND_MULT` (2.5 puts a 40-min run back at the remembered 50-100 band), not a revert.
+
+**Housekeeping found while wiring the probes:** `MOD_PROBE_DIR = "user://"` is a *relative* path to GDScript, so
+every probe opened relative to the **current working directory** — `play.sh` (cwd = repo root) wrote
+`./saves/mod_probe_*.txt` (followed by `layer_env.sh`, §31) and `play.sh --isolate` wrote
+`./work/70_play_userdata/mod_probe_*.txt` instead of the sandboxed `user://` it was built for; the engine's real
+`user://` was never the destination. `play.sh --probe` had been finding the files only because it globs the
+relocated `user://` too. Not fixed here (a path change is a behaviour change and §30's probe readings were taken
+under it), recorded as PLAN §1.5; note that `godot --path X` does **not** move the project's data dir, so the fix
+is to read `OS.get_user_data_dir()` at open time, never to bake a path in at pack time.
 **2026-12-08** — **mod v31: branch cadence ×2 (built `b2d2bc6fd87f4289…`, NOT installed)** — the ask from the old
 study on the two branches (`.scratch/OLD_SESSION_STUDY_bloody_and_dead_branch.md`) came back with a number:
 "about 75 %-100 % increase so that uptime is higher and melee units can have something to attack". Shipped at the

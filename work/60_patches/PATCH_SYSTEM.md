@@ -1,4 +1,4 @@
-# PATCH_SYSTEM.md — index of findings (§1–§36)
+# PATCH_SYSTEM.md — index of findings (§1–§38)
 
 The reverse-engineering findings used to live in this one 135 KB file; since 2026-12-07 they are split by
 topic into `docs/*.md`. This file is only the router: a `§N` reference anywhere in the repo points at a
@@ -95,6 +95,15 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §37.3 | Why the two knobs cost different things | [docs/mod-designs-v31-branch-rate.md#373-why-the-two-knobs-cost-different-things] |
 | §37.4 | Deliberately not touched | [docs/mod-designs-v31-branch-rate.md#374-deliberately-not-touched] |
 | §37.5 | Verification | [docs/mod-designs-v31-branch-rate.md#375-verification] |
+| §38 | mod v32 — ×4 on the base legendary rate, ×4 on the Unique rate, and the 0.3.0 gate that ate a third of them (installed `b354ca450df12af9…`) | [docs/mod-designs-v32-legend-unique-rate.md#38-mod-v32--the-base-legendary-rate--4-the-unique-rate--4-and-the-030-set-gate-that-ate-a-third-of-them-built--installed-b354ca450df12af9] |
+| §38.1 | What the developer did *not* change: the rate consts | [docs/mod-designs-v32-legend-unique-rate.md#381-what-the-developer-did-not-change-the-rate-consts] |
+| §38.2 | The shipped nerf: the set-gate in `roll_item()` (0.3.0) — **−32 %** of legendary drops | [docs/mod-designs-v32-legend-unique-rate.md#382-the-shipped-nerf-the-set-gate-in-roll_item-030] |
+| §38.3 | The player's own diagnosis, checked: the Loki stack, not the Loki value | [docs/mod-designs-v32-legend-unique-rate.md#383-the-players-own-diagnosis-checked-the-loki-stack-not-the-loki-value] |
+| §38.4 | The knob: two consts, five rewritten lines, zero call sites | [docs/mod-designs-v32-legend-unique-rate.md#384-the-knob-two-consts-five-rewritten-lines-zero-call-sites] |
+| §38.5 | Why uniques are the right second knob: the coin arithmetic (3 coins each, Altair lv5 = 3000) | [docs/mod-designs-v32-legend-unique-rate.md#385-why-uniques-are-the-right-second-knob-the-coin-arithmetic] |
+| §38.6 | Deliberately not touched | [docs/mod-designs-v32-legend-unique-rate.md#386-deliberately-not-touched] |
+| §38.7 | Verification | [docs/mod-designs-v32-legend-unique-rate.md#387-verification] |
+| §38.8 | Where the ×4 does and does not reach — read before the next retune | [docs/mod-designs-v32-legend-unique-rate.md#388-where-the-4-does-and-does-not-reach--for-the-next-retune] |
 
 ## Where a new finding goes
 
@@ -116,12 +125,13 @@ the `§` row here.
   ("a patch is a full content drop") by §29.1; §10/§14/§19 prose by §22.5 where they differ.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
-  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v29 (§35) · v29→v30 (§36).
+  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v29 (§35) · v29→v30 (§36)
+  · v30→v31 (§37) · v31→v32 (§38).
   Play-test debt follows that chain.
 - Cross-file `§` pointers that a reader will need: §17→§14.1, §18→§14.1, §21→§18, §25→§12 (x4), §26→§18
   and §26→§11, §23→§21/§22, §29.1→§27, §29.4→§27.3, §30.2/§30.4→§23, §31→§30, §31.3→§30, §32→§30,
   §34.2→§32 (the zero-rewritten-lines shape), §35.4→§32/§33/§34 (the same toggle shape, and the line-number
-  convention §33 introduced),
+  convention §33 introduced), §37.4→§25 (the MOD_REFINE_MULT rule: scale where the UI can still read it),
   §19.2→§3, §6→§3, §9→§5, §10→§5.
 - Known bad reference, left as-is in the source text: §27's "the patch pack grew fat" paragraph cites `(§21)`
   for the claim actually made in §22.1 (mis-numbered before the split; `§21` is mod v13 gacha odds).
