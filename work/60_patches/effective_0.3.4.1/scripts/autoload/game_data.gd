@@ -12492,6 +12492,21 @@ const HORDE_AGE_SURE: = 8.0
 const HORDE_AGE_OUTRUN: = 1.1
 
 
+# [MOD] mod-v29 Tide un-stick (PATCH_SYSTEM §35). A "¡Marea!"/Tide wave is spawned with an unbreakable
+# damage pool (horde_arcade.gd:575 `e.kyrie = 1e+30`) so the band cannot be shot down while it crosses, and the
+# ONE line that ever releases that pool is inside the march branch of Enemy.tick (enemy.gd:827-830). Two
+# early `return`s sit above that branch - `status != ""` (:805) and `_static` (:820) - so a wave mob that is
+# frozen / stunned / asleep / on a `static: true` species never reaches the release: it stands still (the
+# march branch is also its only movement) and every hit is eaten by kyrie (main.gd:8026) for the rest of the
+# run. A CC lasts up to STATUS_MAX_TIME (4.0) x status duration and re-applies after STATUS_RESIST_TIME (3.0),
+# i.e. the wave's own 2.6 s of march (A.tide_length / A.tide_speed) never fits in a clean window.
+# MOD_TIDE_UNSTUCK drops the shield on a deadline instead of on march completion; the mob keeps marching,
+# keeps its kyrie look while the deadline is open, and stays un-killable during the crossing itself.
+# MOD_TIDE_UNSTUCK = false (or ./build.sh --restore) = the shipped behaviour, line for line.
+const MOD_TIDE_UNSTUCK: = true
+const MOD_TIDE_GRACE: = 6.0
+
+
 
 static func horde_level(bars: Dictionary) -> int:
 	var n: = 0

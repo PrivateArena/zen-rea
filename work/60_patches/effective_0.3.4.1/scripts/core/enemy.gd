@@ -794,6 +794,14 @@ func tick(delta: float, world: World) -> void :
 
 	if charmed and (world.clock >= charm_until or not world.hero_valid(get_meta("charm_by", null))):
 		World.Encore.uncharm(self)
+	# [MOD] §35 the Tide shield is normally dropped by the march branch below, which two returns here (a
+	# `status`, or a `static: true` species) skip entirely - and that branch is also the wave's only movement,
+	# so a stalled one stands still and eats every hit (main.gd:8026) for the rest of the run. Drop it on a
+	# deadline instead. Only a Tide mob carries the meta, so the Kyrie oath pool (oaths.gd:53, max_hp *
+	# OATH_KYRIE) and every other kyrie user are untouched by construction.
+	if kyrie > 0.0 and has_meta("tide_due") and world.time >= float(get_meta("tide_due")):
+		kyrie = 0.0
+		set_kyrie(false)
 	if status != "":
 
 

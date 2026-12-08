@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
-index 9bcf479..3b474f0 100644
+index 9bcf479..fb633d9 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 @@ -2269,9 +2269,17 @@ const COSMETIC_RARITY: = {
@@ -110,7 +110,29 @@ index 9bcf479..3b474f0 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -13291,6 +13353,26 @@ const PICKUP_MERGE_EVERY: = 0.5
+@@ -12430,6 +12492,21 @@ const HORDE_AGE_SURE: = 8.0
+ const HORDE_AGE_OUTRUN: = 1.1
+ 
+ 
++# [MOD] mod-v29 Tide un-stick (PATCH_SYSTEM §35). A "¡Marea!"/Tide wave is spawned with an unbreakable
++# damage pool (horde_arcade.gd:575 `e.kyrie = 1e+30`) so the band cannot be shot down while it crosses, and the
++# ONE line that ever releases that pool is inside the march branch of Enemy.tick (enemy.gd:827-830). Two
++# early `return`s sit above that branch - `status != ""` (:805) and `_static` (:820) - so a wave mob that is
++# frozen / stunned / asleep / on a `static: true` species never reaches the release: it stands still (the
++# march branch is also its only movement) and every hit is eaten by kyrie (main.gd:8026) for the rest of the
++# run. A CC lasts up to STATUS_MAX_TIME (4.0) x status duration and re-applies after STATUS_RESIST_TIME (3.0),
++# i.e. the wave's own 2.6 s of march (A.tide_length / A.tide_speed) never fits in a clean window.
++# MOD_TIDE_UNSTUCK drops the shield on a deadline instead of on march completion; the mob keeps marching,
++# keeps its kyrie look while the deadline is open, and stays un-killable during the crossing itself.
++# MOD_TIDE_UNSTUCK = false (or ./build.sh --restore) = the shipped behaviour, line for line.
++const MOD_TIDE_UNSTUCK: = true
++const MOD_TIDE_GRACE: = 6.0
++
++
+ 
+ static func horde_level(bars: Dictionary) -> int:
+ 	var n: = 0
+@@ -13291,6 +13368,26 @@ const PICKUP_MERGE_EVERY: = 0.5
  const PICKUP_MERGE_CELL: = 2.5
  
  
@@ -137,7 +159,7 @@ index 9bcf479..3b474f0 100644
  
  
  
-@@ -13705,8 +13787,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -13705,8 +13802,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -162,7 +184,7 @@ index 9bcf479..3b474f0 100644
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -13743,6 +13839,47 @@ const POWER_DROPS: = {
+@@ -13743,6 +13854,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -210,7 +232,7 @@ index 9bcf479..3b474f0 100644
  const SKILL_POWERS: = {
  
  	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 
-@@ -14014,6 +14151,13 @@ const KAFRA_WALK_OPTS: = {
+@@ -14014,6 +14166,13 @@ const KAFRA_WALK_OPTS: = {
  	"golden": {"name": "Poring Dorado", "icon": "gold_coin", "color": Color(0.85, 0.6, 0.1), "desc": "Aparece un Poring Dorado con tesoro: ¡atrápalo antes de que escape!"}, 
  	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
  }
@@ -349,7 +371,7 @@ index 0999b75..5a5c777 100644
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
-index 36e8c62..ec9f8a0 100644
+index 36e8c62..5f2e0dd 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 @@ -275,6 +275,28 @@ func _init() -> void :
@@ -410,7 +432,22 @@ index 36e8c62..ec9f8a0 100644
  	def = GameData.MONSTERS[id]
  	cc_dr = {}
  
-@@ -1173,6 +1216,17 @@ func die() -> void :
+@@ -751,6 +794,14 @@ func tick(delta: float, world: World) -> void :
+ 
+ 	if charmed and (world.clock >= charm_until or not world.hero_valid(get_meta("charm_by", null))):
+ 		World.Encore.uncharm(self)
++	# [MOD] §35 the Tide shield is normally dropped by the march branch below, which two returns here (a
++	# `status`, or a `static: true` species) skip entirely - and that branch is also the wave's only movement,
++	# so a stalled one stands still and eats every hit (main.gd:8026) for the rest of the run. Drop it on a
++	# deadline instead. Only a Tide mob carries the meta, so the Kyrie oath pool (oaths.gd:53, max_hp *
++	# OATH_KYRIE) and every other kyrie user are untouched by construction.
++	if kyrie > 0.0 and has_meta("tide_due") and world.time >= float(get_meta("tide_due")):
++		kyrie = 0.0
++		set_kyrie(false)
+ 	if status != "":
+ 
+ 
+@@ -1173,6 +1224,17 @@ func die() -> void :
  	_update_tint()
  
  
@@ -428,7 +465,7 @@ index 36e8c62..ec9f8a0 100644
  	if not visual.finished.is_connected(_fade_out):
  		visual.finished.connect(_fade_out, CONNECT_ONE_SHOT)
  	visual.play(RoVisual.MOB_DEAD, false, true)
-@@ -1188,6 +1242,10 @@ func _fade_out() -> void :
+@@ -1188,6 +1250,10 @@ func _fade_out() -> void :
  
  
  func _exit_tree() -> void :
@@ -484,6 +521,21 @@ index e599bc0..257c527 100644
  	if GameData.CARDS.has(card) and randf() < GameData.MVP_CARD_CHANCE * GameData.HELL_SHADOW_CARD * drop\
  	* (GameData.PRIDE_CARD if world.pride_on() else 1.0):
  		world._drop_item(at + Vector3(0.6, 0, 0), "card", card)
+diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd b/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd
+index 6df592c..4a45737 100644
+--- a/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd
++++ b/work/60_patches/effective_0.3.4.1/scripts/core/horde_arcade.gd
+@@ -574,6 +574,10 @@ func _tide(w: World, h: Player, k: float) -> void :
+ 
+ 			e.kyrie = 1e+30
+ 			e.set_kyrie(true)
++			# [MOD] §35 a release deadline on the run clock (the same one enemy.gd compares `born` to). The
++			# march needs `run` seconds of *uninterrupted* walking, so the deadline is that plus our grace.
++			if GameData.MOD_TIDE_UNSTUCK:
++				e.set_meta("tide_due", w.time + run + GameData.MOD_TIDE_GRACE)
+ 			_tide_mobs.append(e)
+ 		w.spawn_room = 0
+ 		w.play_sound("fury", 0.2, -4.0)
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/kafra_walk.gd b/work/60_patches/effective_0.3.4.1/scripts/core/kafra_walk.gd
 index 0ffe522..e499135 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/kafra_walk.gd
