@@ -33,6 +33,23 @@ var _prayers: = {}
 var _drawn: Array = []
 
 
+# [MOD v33] measured placement statistics for user://mod_probe_altar.txt - one counter per rung of
+# _free_spot() (see the comment there), the closest/farthest drop, and the worst walk detour ratio.
+var mod_spot_calls: = 0
+
+var mod_spot_rungs: = [0, 0, 0, 0, 0]
+
+var mod_spot_none: = 0
+
+var mod_spot_near: = INF
+
+var mod_spot_far: = 0.0
+
+var mod_spot_detour: = 0.0
+
+var _mod_spot_written: = -1000000
+
+
 func reset() -> void :
 	for a in waiting:
 		if is_instance_valid(a.node):
@@ -246,15 +263,35 @@ const ALTAR_MIN_GAP: = 4.6
 
 
 
+# [MOD v33] The shipped search, one rung wider at a time: the MOD_ALTAR_DIST ring, then that ring widened
+# out to MOD_ALTAR_WIDE, then the whole band from the MOD_ALTAR_MIN standoff out to the shipped far bound,
+# then the 8-direction projection at the mod radius, and last the shipped projection at the shipped radius,
+# line for line. Rung 1 is the answer in an open field; 2-5 only mean the hero is standing in a corner, and
+# every rung is nearer than the shipped 25-30 tiles.
 func _free_spot(any_gap: = false) -> Vector3:
-	var best: = _free_spot_try(GameData.ALTAR_DIST[0], GameData.ALTAR_DIST[1], any_gap)
+	var best: = _free_spot_try(float(GameData.MOD_ALTAR_DIST[0]), float(GameData.MOD_ALTAR_DIST[1]), any_gap)
+	var rung: = 1
 
 	if best == Vector3.INF:
-		best = _free_spot_try(GameData.ALTAR_DIST[0] * 0.4, GameData.ALTAR_DIST[1], any_gap)
+		rung = 2
+		best = _free_spot_try(float(GameData.MOD_ALTAR_DIST[0]), GameData.MOD_ALTAR_WIDE, any_gap)
 
 
 
 	if best == Vector3.INF:
+		rung = 3
+		best = _free_spot_try(GameData.MOD_ALTAR_MIN, float(GameData.ALTAR_DIST[1]), any_gap)
+
+
+
+	if best == Vector3.INF:
+		rung = 4
+		best = _free_spot_aim(any_gap, float(GameData.MOD_ALTAR_DIST[0]))
+
+
+
+	if best == Vector3.INF:
+		rung = 5
 		var from: = world.player.position
 		for k in 8:
 			var p: = world.map.reachable_point(from + Vector3(float(GameData.ALTAR_DIST[0]), 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
@@ -263,7 +300,77 @@ func _free_spot(any_gap: = false) -> Vector3:
 			if any_gap or waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
 				best = p
 				break
+	_probe_spot(rung, best)
 	return best
+
+
+
+
+
+# [MOD v33] the 8-direction projection at the mod radius - eight rays at `at` tiles, each snapped to the
+# nearest walkable tile - like the shipped one below it, with two changes: the closest hit wins instead of
+# the first one, and a point the snap dragged back inside the MOD_ALTAR_MIN standoff is only used if nothing
+# else was found, so a hero who already stands next to an altar does not get a second one dropped under his
+# feet while a usable tile is a few steps away.
+func _free_spot_aim(any_gap: bool, at: float) -> Vector3:
+	var from: = world.player.position
+	var near_best: = Vector3.INF
+	var near_d: = INF
+	var last: = Vector3.INF
+	var last_d: = INF
+	for k in 8:
+		var p: = world.map.reachable_point(from + Vector3(at, 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
+		if p == Vector3.INF:
+			continue
+		if not any_gap and not waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
+			continue
+		var d: = Vector2(p.x - from.x, p.z - from.z).length()
+		if d < GameData.MOD_ALTAR_MIN:
+			if d < last_d:
+				last = p
+				last_d = d
+			continue
+		if d < near_d:
+			near_best = p
+			near_d = d
+	if near_best != Vector3.INF:
+		return near_best
+	return last
+
+
+
+
+
+# [MOD v33] the measurement, not the guess: which rung answered, how far the drop really was, and the worst
+# detour the walk filter let through. Counters run per placement (a spawn, and a relocation when a Horde
+# Descent floor changes under the hero - horde_descent.gd:365 asks the same search); the print and the file
+# are throttled to GameData.MOD_PROBE_MS like the other probes, and walk_steps is already built for this
+# frame by the search above it.
+func _probe_spot(rung: int, at: Vector3) -> void :
+	mod_spot_calls += 1
+	mod_spot_rungs[rung - 1] = int(mod_spot_rungs[rung - 1]) + 1
+	if at == Vector3.INF:
+		mod_spot_none += 1
+	else:
+		var from: = world.player.position
+		var d: = Vector2(at.x - from.x, at.z - from.z).length()
+		var s: = float(world.map.walk_steps(at, from))
+		mod_spot_near = minf(mod_spot_near, d)
+		mod_spot_far = maxf(mod_spot_far, d)
+		if s > 0.0:
+			mod_spot_detour = maxf(mod_spot_detour, s / maxf(1.0, d))
+	if Time.get_ticks_msec() - _mod_spot_written < GameData.MOD_PROBE_MS:
+		return
+	_mod_spot_written = Time.get_ticks_msec()
+	var t: = "placements=%d none=%d rung[7-10,7-18,4-30,aim7,aim25]=%s dist=%.1f..%.1f tiles (%.2f..%.2f s at 4 u/s) worst_walk/straight=%.2f (ring=%s wide=%.0f min=%.1f shipped=%s)" % [
+		mod_spot_calls, mod_spot_none, str(mod_spot_rungs), mod_spot_near, mod_spot_far, mod_spot_near / 4.0,
+		mod_spot_far / 4.0, mod_spot_detour, str(GameData.MOD_ALTAR_DIST), GameData.MOD_ALTAR_WIDE,
+		GameData.MOD_ALTAR_MIN, str(GameData.ALTAR_DIST)]
+	print("MODPROBE altar: ", t)
+	var f: = FileAccess.open("user://mod_probe_altar.txt", FileAccess.WRITE)
+	if f != null:
+		f.store_string(t + "\nat=" + Time.get_datetime_string_from_system() + "\n")
+		f.close()
 
 
 

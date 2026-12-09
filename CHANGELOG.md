@@ -10,6 +10,53 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-09** — **mod v33: altars spawn 7-10 tiles from the hero instead of 25-30 (built + installed `83fae819950bb7a5…`)** —
+"about 1/2 of screen away … sometimes it spawns behind a wall or totally on the other side of the map". One
+const was doing it: `ALTAR_DIST: = [25.0, 30.0]` (`game_data.gd:12067`), read by `Altars._free_spot()` as the
+ring to sample. Full write-up **§39**.
+
+**The shipped ring is not "half the screen", it is off it.** A tile is a world unit (`ro_map.gd:793
+cell_center`), the hero walks 4 u/s (`player.gd:539`), so 25-30 tiles is **6.25-7.5 s** of running, and the
+camera is a **30 °** cone (`main.gd:1566`) on a 9-70 unit boom: modelling the frustum against the ground plane,
+an altar at 25 tiles is on screen in **13 %** of the bearings at the default field zoom (cam 42) and in **0 %**
+at cam ≤ 24 — hence "other side of the map". **7-10 tiles** is 100 % of bearings at cam ≥ 30, 91 %/74 % at
+cam 24, and 1.75-2.5 s of walking (§39.1).
+
+**Why it is not closer than that, and why a run-through still cannot take an altar** (the player's own
+"3 s to choose … no running through it isn't an issue", confirmed by the maths): the pick is a **stand-in**
+channel of `ALTAR_CHANNEL 2.0` s inside `ALTAR_RADIUS 1.8` with `ALTAR_GRACE 1.0` before `ALTAR_DRAIN 1.0`
+starts bleeding it. Crossing a 3.6-tile disc at 4 u/s is inside for **0.9 s** — it cannot fill. And
+`ALTAR_MIN_GAP 4.6` > 2 × 1.8, so two waiting altars never share a footstep: the mis-pick the player asked
+about is bounded by the *separation*, which is untouched, not by the spawn radius. Hence `MOD_ALTAR_MIN 4.0`
+as the hard floor of the fallback rungs (§39.2).
+
+**Shape: three consts, two rewritten lines, one new function, one new probe.** `MOD_ALTAR_DIST [7,10]`,
+`MOD_ALTAR_WIDE 18.0`, `MOD_ALTAR_MIN 4.0` in `game_data.gd:12068-12081`, under the const they replace; the
+shipped `ALTAR_DIST` stays at `[25,30]` and is still read as the outer bound of the last band and the radius of
+the shipped 8-direction projection, which survives **line for line** as the last rung. `_free_spot()` is now a
+ladder (7-10 → 7-18 → 4-30 → projection at 7 → shipped projection at 25), `_free_spot_aim()` takes the
+closest of the 8 rays instead of the first and holds back a point the wall-snap dragged inside the standoff.
+Only the two `_free_spot_try()` argument lists were rewritten (both in `lint-allow.txt`); the rest of the
+function was moved, not edited. New `user://mod_probe_altar.txt`: `rung[…]=[a,b,c,d,e]`, `dist=`, `none=`,
+throttled to `MOD_PROBE_MS` (§39.3).
+
+**Verified by replaying the shipped search on the developer's own stage grids**, not by reasoning: the whole
+placement path re-implemented in Python over the 19 real `assets/ro/maps/<map>.gat` walk grids that a `STAGES`
+row names, 475 random hero positions, with the game's own filters (`find_point_around` 40 samples, 24
+candidates, `walk_steps ≤ straight × 1.42 + 10`, `ALTAR_APART 9.0`, `span 40` reach BFS). **Rung 1 answered
+475/475** — the tight ring is no harder to satisfy than the far one — distances 7.0-10.0 (p50 8.4), walk/straight
+median 1.3 (same as shipped), zero lost altars. Second and third altars keep p50 12.2 / min 5.0 tiles of
+separation, **0 % under the 4.6 floor** (§39.4).
+
+Left as shipped: `ALTAR_RADIUS`, `ALTAR_CHANNEL`, `ALTAR_GRACE`, `ALTAR_DRAIN` (the pick itself),
+`ALTAR_MAX 5` / `ALTAR_EVERY [60,90]` / `ALTAR_LIFE 120` (cadence — the altar is nearer, not more frequent),
+`ALTAR_APART` / `ALTAR_MIN_GAP` (the anti-mis-pick rule), `ALTAR_WALK_MULT` / `ALTAR_WALK_SLACK` (the
+no-altar-behind-a-wall filter) and every `spawn(force, where)` call that carries its own coordinates (§39.5).
+**Play-test (PLAN §1)**: if an altar still reads as far, the probe answers before the const is touched —
+`MOD_ALTAR_DIST` is one line: `[6,9]` tighter, `[9,13]` looser.
+
+---
+**2026-12-08** — **mod v31: the base legendary rate ×4 and the Unique rate ×4, and the 0.3.0 set-gate that had
 **2026-12-08** — **mod v32: the base legendary rate ×4 and the Unique rate ×4, and the 0.3.0 set-gate that had
 been eating a third of them (built + installed `b354ca450df12af9…`)** — the report was a feeling with two numbers
 under it: "back then there were runs that I got 50-100+ legendary, now it feels a bit off", a 40:06 Mjolnir Dead

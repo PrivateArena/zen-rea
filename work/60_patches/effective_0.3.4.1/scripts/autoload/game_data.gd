@@ -12078,6 +12078,20 @@ const TOWN_NPCS: = [
 const ALTAR_EVERY: = [60.0, 90.0]
 const ALTAR_MAX: = 5
 const ALTAR_DIST: = [25.0, 30.0]
+# [MOD v33] Where a random altar is dropped, in tiles. One tile = one world unit (`ro_map.gd cell_center`),
+# the hero walks Player.move_speed = 4.0 u/s, and the camera is a 30 deg cone on a 9-70 unit boom
+# (main.gd:6343-6346, fov main.gd:1566), so the shipped 25-30 is 6.25-7.5 s of running and is *off screen* at
+# every zoom below ~55 (visible bearings at cam 42: 13 % at 25 tiles, 2 % at 30; at cam 24: 0 %). The ring
+# below is on screen at all normal zooms (100 % of bearings at cam >= 30, 91 %/74 % at cam 24) and costs
+# 1.75-2.5 s of walking. The lower bound is not smaller: ALTAR_RADIUS 1.8 is the channel ring and the rune
+# disc is 4.32 tiles across, so anything under ~5 tiles reads as "on top of me" and a hero standing between
+# two waiting altars cannot tell which one is filling.
+const MOD_ALTAR_DIST: = [7.0, 10.0]
+# [MOD v33] fallback rungs in altars.gd _free_spot(): the ring widened outward when the tight ring is all
+# wall, and the standoff floor below - the last-resort searches may come as close as this but no closer,
+# unless the hero is sealed in a room smaller than it (then the altar still spawns, as shipped).
+const MOD_ALTAR_WIDE: = 18.0
+const MOD_ALTAR_MIN: = 4.0
 const ALTAR_LIFE: = 120.0
 const ALTAR_CHANNEL: = 2.0
 const ALTAR_RADIUS: = 1.8

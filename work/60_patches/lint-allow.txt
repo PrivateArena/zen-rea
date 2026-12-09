@@ -116,3 +116,10 @@ const UNIQUE_BOSS_CHANCE: = 0.0012
 const KARMA_UNIQUE_CHANCE: = 0.017
 const LEGENDARY_CHANCE: = 0.0075
 const ELITE_LEGENDARY_CHANCE: = 0.0008
+# mod-v33 on 0.3.4.1 (core/altars.gd _free_spot): the two searches that asked for the shipped 25-30 tile ring
+# now ask for MOD_ALTAR_DIST / MOD_ALTAR_WIDE (a 7-10 tile ring, widened to 18 and to 4-30 on the fallback
+# rungs). Both rewrites are the ARGUMENT LIST only - the ring is a const pair, so there is no expression to
+# keep. The 8-direction projection below them in the same function is untouched, line for line. Retune by
+# editing MOD_ALTAR_DIST / MOD_ALTAR_WIDE / MOD_ALTAR_MIN, never these two rows.
+	var best: = _free_spot_try(GameData.ALTAR_DIST[0], GameData.ALTAR_DIST[1], any_gap)
+		best = _free_spot_try(GameData.ALTAR_DIST[0] * 0.4, GameData.ALTAR_DIST[1], any_gap)
