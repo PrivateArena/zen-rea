@@ -13765,7 +13765,7 @@ const MOD_MVP_CARD_MULT: = 2.4
 # one-per-normal-run limit all stay as shipped, so 2.0 raises the per-run rate to ~70% x P(arena).
 # Values >= 2.86 make the roll itself always pass; only then does the arena search / deadline
 # become the whole remaining risk on tight dungeon maps.
-const MOD_MORROC_SPAWN: = 2.0
+const MOD_MORROC_SPAWN: = 2.86
 
 const CARD_LUK_BONUS: = 0.008
 
@@ -13816,7 +13816,7 @@ const MOD_POWER_W: = {"bubble_gum": 49.0, "berserk_potion": 49.0, "siegfried_tok
 # shipped (the four chances sum to 0.165% per normal kill, before special_mult / drop / the fused-crowd
 # correction), 2.0 = twice as often. Applied per id inside mod_power_chance() so the "at least one of the four"
 # product stays exact.
-const MOD_POWER_RATE: = 1.0
+const MOD_POWER_RATE: = 2.0
 
 
 # [MOD] Probability that a kill drops SOME power (shipped per-id chances scaled by MOD_POWER_RATE, merged the

@@ -10461,7 +10461,7 @@ const LEGEND_SOUL_PRICE: = 10
 # keeps telling the truth. Why: a Unique sells for LEGEND_COINS.unique = 3 legendary coins
 # (core/equipment.gd:1332-1334, the coin Altair's Star Smith eats) and a Unique already occupies its own
 # LOADOUT_MAX_UNIQUE slot, so a duplicate Unique is worth nothing but coins - exactly the thing to farm.
-const MOD_UNIQUE_MULT: = 4.0
+const MOD_UNIQUE_MULT: = 10.0
 const UNIQUE_MVP_CHANCE: = 0.017 * MOD_UNIQUE_MULT
 const UNIQUE_BOSS_CHANCE: = 0.0012 * MOD_UNIQUE_MULT
 
