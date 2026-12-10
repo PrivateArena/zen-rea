@@ -97,3 +97,10 @@ func card_label(at: Vector3, card_id: String) -> void :
 			for i in maxi(1, int(p.get("value", 1))):
 				_take_card(str(p.id), (p.node as Node3D).position)
 						give_card(h, str(p.id))
+const UNIQUE_MVP_CHANCE: = 0.017
+const UNIQUE_BOSS_CHANCE: = 0.0012
+const KARMA_UNIQUE_CHANCE: = 0.017
+const LEGENDARY_CHANCE: = 0.0075
+const ELITE_LEGENDARY_CHANCE: = 0.0008
+	var best: = _free_spot_try(GameData.ALTAR_DIST[0], GameData.ALTAR_DIST[1], any_gap)
+		best = _free_spot_try(GameData.ALTAR_DIST[0] * 0.4, GameData.ALTAR_DIST[1], any_gap)
