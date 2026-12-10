@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
-index 9bcf479..20b3820 100644
+index 9bcf479..1488b63 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 @@ -2269,9 +2269,17 @@ const COSMETIC_RARITY: = {
@@ -38,27 +38,7 @@ index 9bcf479..20b3820 100644
  const RAID_ENRAGE_DMG: = 1.2
  const ENDLESS_MIX_EVERY: = 1.1
  
-@@ -2759,6 +2777,19 @@ const BLOODY_BOSSES: = ["angeling", "vagabond_wolf", "bloody_knight"]
- 
- 
- 
-+# [MOD] mod-v31 branch cadence (PATCH_SYSTEM §37). Two multipliers on the three shipped branch chances -
-+# MOD_BLOODY_MULT on BLOODY_BRANCH_CHANCE *and* ELITE_BLOODY_CHANCE (one term in main.gd:_drop_specials) and
-+# MOD_DEAD_MULT on DEAD_BRANCH_CHANCE (the shipped `elif` of the same roll) and on PROPS[].branch
-+# (main.gd:_break_prop, wood 0.03 / steel 0.06 - boxes only ever drop a Dead Branch). 2.0 = +100 %: at hell 15
-+# a Bloody Branch every ~41 s instead of ~83 s, a Dead Branch every ~5 s instead of ~10 s; 1.0 = shipped odds.
-+# They are multipliers and not new absolute chances so that a developer retune of the base const still moves
-+# our rate by the same factor.
-+const MOD_BLOODY_MULT: = 2.0
-+const MOD_DEAD_MULT: = 2.0
-+
-+
-+
-+
- 
- const ARROWS: = {
- 	"arrow": {"name": "Arrow", "element": "neutral"}, 
-@@ -6602,6 +6633,16 @@ const TOWER_CARRY_COLLECT: = ["xp", "loot", "ore", "card", "tame"]
+@@ -6602,6 +6620,16 @@ const TOWER_CARRY_COLLECT: = ["xp", "loot", "ore", "card", "tame"]
  const DROP_BEAMS_MAX: = 8
  
  
@@ -75,7 +55,7 @@ index 9bcf479..20b3820 100644
  
  const TRAP_DMG_MULT: = 1.8
  
-@@ -8532,6 +8573,13 @@ const GEAR_GRADE_COST_DEFAULT: = 0.5
+@@ -8532,6 +8560,13 @@ const GEAR_GRADE_COST_DEFAULT: = 0.5
  const GRADE_PITY: = 0.025
  const GRADE_CHANCE_MAX: = 0.75
  const GRADE_PITY_MAX: = 40
@@ -89,7 +69,7 @@ index 9bcf479..20b3820 100644
  
  
  
-@@ -8547,6 +8595,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
+@@ -8547,6 +8582,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
  
  static func grade_chance(g: int, pity: int) -> float:
  	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
@@ -99,7 +79,7 @@ index 9bcf479..20b3820 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -10331,6 +10382,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
+@@ -10331,6 +10369,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
  
  
  
@@ -119,78 +99,7 @@ index 9bcf479..20b3820 100644
  const WING_REFINE_MAX: = 10
  const WING_LEVELS: = [
  	"Tus atributos rinden completos hasta 12", 
-@@ -10388,12 +10452,22 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
- 
- 
- const LEGEND_SOUL_PRICE: = 10
--const UNIQUE_MVP_CHANCE: = 0.017
--const UNIQUE_BOSS_CHANCE: = 0.0012
--
--
--
--const KARMA_UNIQUE_CHANCE: = 0.017
-+# [MOD] mod-v32: the one knob for Unique gear drop rate, applied to the three base chances below.
-+# Shipped (0.3.4.1) is MVP 0.017 / boss Treasure Box 0.0012 / Karma route 0.017, and each of those is
-+# then scaled by unique_mult(danger) (UNIQUE_HELL_MULT x2 in Hell + HELL_UNIQUE_STEP per late-Hell tier)
-+# and cut to xUNIQUE_OWNED_MULT once the whole party already owns that Unique - none of which this knob
-+# touches. Scaled inside the const rather than at the three call sites (main.gd:5587/15578/19052,
-+# karma.gd:355) so the Bestiary odds panel, which reads these same consts at bestiary.gd:987/989/1055,
-+# keeps telling the truth. Why: a Unique sells for LEGEND_COINS.unique = 3 legendary coins
-+# (core/equipment.gd:1332-1334, the coin Altair's Star Smith eats) and a Unique already occupies its own
-+# LOADOUT_MAX_UNIQUE slot, so a duplicate Unique is worth nothing but coins - exactly the thing to farm.
-+const MOD_UNIQUE_MULT: = 10.0
-+const UNIQUE_MVP_CHANCE: = 0.017 * MOD_UNIQUE_MULT
-+const UNIQUE_BOSS_CHANCE: = 0.0012 * MOD_UNIQUE_MULT
-+
-+
-+
-+const KARMA_UNIQUE_CHANCE: = 0.017 * MOD_UNIQUE_MULT
- const UNIQUE_HELL_MULT: = 2.0
- 
- 
-@@ -11000,9 +11074,18 @@ const U_CLONE_NAMES: = {"bowling_bash": "Seyren", "sonic_blow": "Eremes", "cart_
- 
- 
- 
--const LEGENDARY_CHANCE: = 0.0075
-+# [MOD] mod-v32: the one knob for base legendary rate. LEGENDARY_CHANCE is the whole normal-drop term
-+# (every chest/kill roll in Equipment.roll_item(), core/equipment.gd:812) and ELITE_LEGENDARY_CHANCE the
-+# elite term; scaling both consts raises only the BASE, while the additive legend_bonus - the Altar of
-+# Loki's +0.5% (ALTARS.loki.mods.legend) and GameData.danger_legend(danger) - is deliberately left
-+# exactly as shipped, so no altar is buffed here. Nothing in the UI reads LEGENDARY_CHANCE, so the
-+# HUD's "Legendarios +x%" (hud.gd:3072, which prints legend_bonus) still reports the bonus alone.
-+# Note the shipped 0.3.0 set-gate (LEGENDARY_REDIRECT, equipment.gd:861) still voids a big slice of these
-+# rolls on a normal map - untouched by v32, findings + the -32 % number: docs PATCH_SYSTEM §38.2.
-+const MOD_LEGEND_MULT: = 4.0
-+const LEGENDARY_CHANCE: = 0.0075 * MOD_LEGEND_MULT
- 
--const ELITE_LEGENDARY_CHANCE: = 0.0008
-+const ELITE_LEGENDARY_CHANCE: = 0.0008 * MOD_LEGEND_MULT
- 
- 
- const SKILL_BURST_RADIUS: = 1.6
-@@ -11995,6 +12078,20 @@ const TOWN_NPCS: = [
- const ALTAR_EVERY: = [60.0, 90.0]
- const ALTAR_MAX: = 5
- const ALTAR_DIST: = [25.0, 30.0]
-+# [MOD v33] Where a random altar is dropped, in tiles. One tile = one world unit (`ro_map.gd cell_center`),
-+# the hero walks Player.move_speed = 4.0 u/s, and the camera is a 30 deg cone on a 9-70 unit boom
-+# (main.gd:6343-6346, fov main.gd:1566), so the shipped 25-30 is 6.25-7.5 s of running and is *off screen* at
-+# every zoom below ~55 (visible bearings at cam 42: 13 % at 25 tiles, 2 % at 30; at cam 24: 0 %). The ring
-+# below is on screen at all normal zooms (100 % of bearings at cam >= 30, 91 %/74 % at cam 24) and costs
-+# 1.75-2.5 s of walking. The lower bound is not smaller: ALTAR_RADIUS 1.8 is the channel ring and the rune
-+# disc is 4.32 tiles across, so anything under ~5 tiles reads as "on top of me" and a hero standing between
-+# two waiting altars cannot tell which one is filling.
-+const MOD_ALTAR_DIST: = [7.0, 10.0]
-+# [MOD v33] fallback rungs in altars.gd _free_spot(): the ring widened outward when the tight ring is all
-+# wall, and the standoff floor below - the last-resort searches may come as close as this but no closer,
-+# unless the hero is sealed in a room smaller than it (then the altar still spawns, as shipped).
-+const MOD_ALTAR_WIDE: = 18.0
-+const MOD_ALTAR_MIN: = 4.0
- const ALTAR_LIFE: = 120.0
- const ALTAR_CHANNEL: = 2.0
- const ALTAR_RADIUS: = 1.8
-@@ -12100,6 +12197,27 @@ const ALTARS: = {
+@@ -12100,6 +12151,27 @@ const ALTARS: = {
  
  
  
@@ -218,7 +127,7 @@ index 9bcf479..20b3820 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -12430,6 +12548,26 @@ const HORDE_AGE_SURE: = 8.0
+@@ -12430,6 +12502,26 @@ const HORDE_AGE_SURE: = 8.0
  const HORDE_AGE_OUTRUN: = 1.1
  
  
@@ -245,7 +154,7 @@ index 9bcf479..20b3820 100644
  
  static func horde_level(bars: Dictionary) -> int:
  	var n: = 0
-@@ -13291,6 +13429,26 @@ const PICKUP_MERGE_EVERY: = 0.5
+@@ -13291,6 +13383,26 @@ const PICKUP_MERGE_EVERY: = 0.5
  const PICKUP_MERGE_CELL: = 2.5
  
  
@@ -272,7 +181,7 @@ index 9bcf479..20b3820 100644
  
  
  
-@@ -13705,8 +13863,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -13705,8 +13817,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -293,11 +202,11 @@ index 9bcf479..20b3820 100644
 +# one-per-normal-run limit all stay as shipped, so 2.0 raises the per-run rate to ~70% x P(arena).
 +# Values >= 2.86 make the roll itself always pass; only then does the arena search / deadline
 +# become the whole remaining risk on tight dungeon maps.
-+const MOD_MORROC_SPAWN: = 2.86
++const MOD_MORROC_SPAWN: = 2.0
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -13743,6 +13915,47 @@ const POWER_DROPS: = {
+@@ -13743,6 +13869,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -345,7 +254,7 @@ index 9bcf479..20b3820 100644
  const SKILL_POWERS: = {
  
  	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 
-@@ -14014,6 +14227,13 @@ const KAFRA_WALK_OPTS: = {
+@@ -14014,6 +14181,13 @@ const KAFRA_WALK_OPTS: = {
  	"golden": {"name": "Poring Dorado", "icon": "gold_coin", "color": Color(0.85, 0.6, 0.1), "desc": "Aparece un Poring Dorado con tesoro: ¡atrápalo antes de que escape!"}, 
  	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
  }
@@ -483,157 +392,8 @@ index 0999b75..5a5c777 100644
  
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
-diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd b/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd
-index 2f5e1da..5f7f37c 100644
---- a/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd
-+++ b/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd
-@@ -33,6 +33,23 @@ var _prayers: = {}
- var _drawn: Array = []
- 
- 
-+# [MOD v33] measured placement statistics for user://mod_probe_altar.txt - one counter per rung of
-+# _free_spot() (see the comment there), the closest/farthest drop, and the worst walk detour ratio.
-+var mod_spot_calls: = 0
-+
-+var mod_spot_rungs: = [0, 0, 0, 0, 0]
-+
-+var mod_spot_none: = 0
-+
-+var mod_spot_near: = INF
-+
-+var mod_spot_far: = 0.0
-+
-+var mod_spot_detour: = 0.0
-+
-+var _mod_spot_written: = -1000000
-+
-+
- func reset() -> void :
- 	for a in waiting:
- 		if is_instance_valid(a.node):
-@@ -246,15 +263,35 @@ const ALTAR_MIN_GAP: = 4.6
- 
- 
- 
-+# [MOD v33] The shipped search, one rung wider at a time: the MOD_ALTAR_DIST ring, then that ring widened
-+# out to MOD_ALTAR_WIDE, then the whole band from the MOD_ALTAR_MIN standoff out to the shipped far bound,
-+# then the 8-direction projection at the mod radius, and last the shipped projection at the shipped radius,
-+# line for line. Rung 1 is the answer in an open field; 2-5 only mean the hero is standing in a corner, and
-+# every rung is nearer than the shipped 25-30 tiles.
- func _free_spot(any_gap: = false) -> Vector3:
--	var best: = _free_spot_try(GameData.ALTAR_DIST[0], GameData.ALTAR_DIST[1], any_gap)
-+	var best: = _free_spot_try(float(GameData.MOD_ALTAR_DIST[0]), float(GameData.MOD_ALTAR_DIST[1]), any_gap)
-+	var rung: = 1
- 
- 	if best == Vector3.INF:
--		best = _free_spot_try(GameData.ALTAR_DIST[0] * 0.4, GameData.ALTAR_DIST[1], any_gap)
-+		rung = 2
-+		best = _free_spot_try(float(GameData.MOD_ALTAR_DIST[0]), GameData.MOD_ALTAR_WIDE, any_gap)
- 
- 
- 
- 	if best == Vector3.INF:
-+		rung = 3
-+		best = _free_spot_try(GameData.MOD_ALTAR_MIN, float(GameData.ALTAR_DIST[1]), any_gap)
-+
-+
-+
-+	if best == Vector3.INF:
-+		rung = 4
-+		best = _free_spot_aim(any_gap, float(GameData.MOD_ALTAR_DIST[0]))
-+
-+
-+
-+	if best == Vector3.INF:
-+		rung = 5
- 		var from: = world.player.position
- 		for k in 8:
- 			var p: = world.map.reachable_point(from + Vector3(float(GameData.ALTAR_DIST[0]), 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
-@@ -263,12 +300,82 @@ func _free_spot(any_gap: = false) -> Vector3:
- 			if any_gap or waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
- 				best = p
- 				break
-+	_probe_spot(rung, best)
- 	return best
- 
- 
- 
- 
- 
-+# [MOD v33] the 8-direction projection at the mod radius - eight rays at `at` tiles, each snapped to the
-+# nearest walkable tile - like the shipped one below it, with two changes: the closest hit wins instead of
-+# the first one, and a point the snap dragged back inside the MOD_ALTAR_MIN standoff is only used if nothing
-+# else was found, so a hero who already stands next to an altar does not get a second one dropped under his
-+# feet while a usable tile is a few steps away.
-+func _free_spot_aim(any_gap: bool, at: float) -> Vector3:
-+	var from: = world.player.position
-+	var near_best: = Vector3.INF
-+	var near_d: = INF
-+	var last: = Vector3.INF
-+	var last_d: = INF
-+	for k in 8:
-+		var p: = world.map.reachable_point(from + Vector3(at, 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
-+		if p == Vector3.INF:
-+			continue
-+		if not any_gap and not waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
-+			continue
-+		var d: = Vector2(p.x - from.x, p.z - from.z).length()
-+		if d < GameData.MOD_ALTAR_MIN:
-+			if d < last_d:
-+				last = p
-+				last_d = d
-+			continue
-+		if d < near_d:
-+			near_best = p
-+			near_d = d
-+	if near_best != Vector3.INF:
-+		return near_best
-+	return last
-+
-+
-+
-+
-+
-+# [MOD v33] the measurement, not the guess: which rung answered, how far the drop really was, and the worst
-+# detour the walk filter let through. Counters run per placement (a spawn, and a relocation when a Horde
-+# Descent floor changes under the hero - horde_descent.gd:365 asks the same search); the print and the file
-+# are throttled to GameData.MOD_PROBE_MS like the other probes, and walk_steps is already built for this
-+# frame by the search above it.
-+func _probe_spot(rung: int, at: Vector3) -> void :
-+	mod_spot_calls += 1
-+	mod_spot_rungs[rung - 1] = int(mod_spot_rungs[rung - 1]) + 1
-+	if at == Vector3.INF:
-+		mod_spot_none += 1
-+	else:
-+		var from: = world.player.position
-+		var d: = Vector2(at.x - from.x, at.z - from.z).length()
-+		var s: = float(world.map.walk_steps(at, from))
-+		mod_spot_near = minf(mod_spot_near, d)
-+		mod_spot_far = maxf(mod_spot_far, d)
-+		if s > 0.0:
-+			mod_spot_detour = maxf(mod_spot_detour, s / maxf(1.0, d))
-+	if Time.get_ticks_msec() - _mod_spot_written < GameData.MOD_PROBE_MS:
-+		return
-+	_mod_spot_written = Time.get_ticks_msec()
-+	var t: = "placements=%d none=%d rung[7-10,7-18,4-30,aim7,aim25]=%s dist=%.1f..%.1f tiles (%.2f..%.2f s at 4 u/s) worst_walk/straight=%.2f (ring=%s wide=%.0f min=%.1f shipped=%s)" % [
-+		mod_spot_calls, mod_spot_none, str(mod_spot_rungs), mod_spot_near, mod_spot_far, mod_spot_near / 4.0,
-+		mod_spot_far / 4.0, mod_spot_detour, str(GameData.MOD_ALTAR_DIST), GameData.MOD_ALTAR_WIDE,
-+		GameData.MOD_ALTAR_MIN, str(GameData.ALTAR_DIST)]
-+	print("MODPROBE altar: ", t)
-+	var f: = FileAccess.open("user://mod_probe_altar.txt", FileAccess.WRITE)
-+	if f != null:
-+		f.store_string(t + "\nat=" + Time.get_datetime_string_from_system() + "\n")
-+		f.close()
-+
-+
-+
-+
-+
- 
- func _free_spot_try(near: float, far: float, any_gap: bool) -> Vector3:
- 	var best: = Vector3.INF
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
-index 36e8c62..45697d7 100644
+index 36e8c62..9f10180 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 @@ -275,6 +275,28 @@ func _init() -> void :
@@ -645,7 +405,7 @@ index 36e8c62..45697d7 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v32 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0"
++const MOD_TAG: = "mod-v27 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -843,7 +603,7 @@ index 2b4567f..010793b 100644
  
  
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/main.gd b/work/60_patches/effective_0.3.4.1/scripts/core/main.gd
-index 2fc384e..66e087c 100644
+index 2fc384e..a5c19b2 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/main.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/main.gd
 @@ -292,6 +292,17 @@ func drop_rate(h: Player) -> float:
@@ -1120,20 +880,7 @@ index 2fc384e..66e087c 100644
  	var tw: = glow.create_tween().set_loops()
  	tw.tween_property(glow, "modulate:a", 0.2, 0.7).set_trans(Tween.TRANS_SINE)
  	tw.tween_property(glow, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
-@@ -17469,28 +17621,49 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
- 		for h in heroes:
- 			if h != player and net.is_remote(h) and randf() < chance * (doomed if h.doom else 1.0):
- 				net.send_got(h, "tame", e.id)
--	var bloody: float = GameData.ELITE_BLOODY_CHANCE if e.def.get("elite", false) else GameData.BLOODY_BRANCH_CHANCE
-+	var bloody: float = (GameData.ELITE_BLOODY_CHANCE if e.def.get("elite", false) else GameData.BLOODY_BRANCH_CHANCE) * GameData.MOD_BLOODY_MULT
- 
- 
- 	if horde:
- 		bloody = 0.0
- 	if randf() < any.call(bloody * special_mult * drop):
- 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "bloody", "item_bloody_branch")
--	elif randf() < any.call(GameData.DEAD_BRANCH_CHANCE * special_mult * drop):
-+	elif randf() < any.call(GameData.DEAD_BRANCH_CHANCE * GameData.MOD_DEAD_MULT * special_mult * drop):
+@@ -17480,17 +17632,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
  		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
  	if e.def.get("elite", false):
  		if randf() < GameData.POWER_ELITE_CHANCE:
@@ -1177,67 +924,16 @@ index 2fc384e..66e087c 100644
  	_drop_item(at, "power", id, "item_" + id)
  
  
-@@ -17580,9 +17753,48 @@ func _emote_offset(target: Node3D, spr: RoSprite, idx: int) -> Vector3:
- 
- 
- 
-+# [MOD] mod-v31 branch cadence probe (PATCH_SYSTEM §37). The shipped odds now carry MOD_BLOODY_MULT /
-+# MOD_DEAD_MULT, so the play-test needs the real cadence, measured off the run clock: picks, mean gap and
-+# picks/hour per kind. `smoke_stats` already counts uses; this only turns them into a timing a human can read.
-+# A gap is only paid when the clock moved forward, and a rewound clock zeroes that kind's series, so a new run
-+# cannot inherit the previous run's mean.
-+var mod_branch_picks: = {"bloody": 0, "dead": 0}
-+var mod_branch_last: = {"bloody": -1.0, "dead": -1.0}
-+var mod_branch_gap: = {"bloody": 0.0, "dead": 0.0}
-+var mod_branch_prev: = {"bloody": 0.0, "dead": 0.0}
-+
-+
-+func _mod_branch_line(kind: String) -> String:
-+	return "%s=%d  mean_gap=%6.1fs  last_gap=%6.1fs  per_hour=%5.1f  clock=%5.0fs" % [kind, int(mod_branch_picks.get(kind, 0)), float(mod_branch_gap.get(kind, 0.0)), float(mod_branch_prev.get(kind, 0.0)), 3600.0 * int(mod_branch_picks.get(kind, 0)) / maxf(1.0, time), time]
-+
-+
-+func _mod_branch_probe(kind: String) -> void :
-+	var last: = float(mod_branch_last.get(kind, -1.0))
-+	var gap: = 0.0
-+	if last > time:
-+		mod_branch_picks[kind] = 0
-+		mod_branch_gap[kind] = 0.0
-+		last = -1.0
-+	if last >= 0.0 and time > last:
-+		gap = time - last
-+		var mean: = float(mod_branch_gap.get(kind, 0.0))
-+		mod_branch_gap[kind] = gap if mean <= 0.0 else mean * 0.75 + gap * 0.25
-+	mod_branch_prev[kind] = gap
-+	mod_branch_picks[kind] = int(mod_branch_picks.get(kind, 0)) + 1
-+	mod_branch_last[kind] = time
-+	var s: = "%s | %s  [mult bloody=%.2f dead=%.2f]" % [_mod_branch_line("bloody"), _mod_branch_line("dead"), GameData.MOD_BLOODY_MULT, GameData.MOD_DEAD_MULT]
-+	print("MODPROBE branch ", s)
-+	var f: = FileAccess.open("user://mod_probe_branch.txt", FileAccess.WRITE)
-+	if f != null:
-+		f.store_string(s + "\n" + Time.get_datetime_string_from_system() + "\n")
-+		f.close()
-+
-+
- func use_branch(kind: String, by: Player = null) -> void :
- 	var who: Player = by if by != null and is_instance_valid(by) else player
- 	smoke_stats[kind] += 1
-+	# [MOD] mod-v31 cadence probe (PATCH_SYSTEM §37)
-+	_mod_branch_probe(kind)
- 	emote(who, "surprise")
- 	if kind == "bloody":
- 		var id: String = GameData.BLOODY_BOSSES.pick_random()
-@@ -17721,8 +17933,8 @@ func _break_prop(e: Enemy) -> void :
+@@ -17721,7 +17894,7 @@ func _break_prop(e: Enemy) -> void :
  	if randf() < float(loot.potion):
  		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
  	if randf() < float(loot.power):
 -		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())
--	elif randf() < float(loot.branch):
 +		_drop_power(map.random_point_around(e.position, 0.8), GameData.mod_power_pick())
-+	elif randf() < float(loot.branch) * GameData.MOD_DEAD_MULT:
+ 	elif randf() < float(loot.branch):
  		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
  
- 
-@@ -18418,7 +18630,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
+@@ -18418,7 +18591,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
  	damage_by = null
  
  
@@ -1286,7 +982,7 @@ index 2fc384e..66e087c 100644
  	var key: = sprite_key if sprite_key != "" else ("item_card" if kind == "card" else "item_potion")
  	var spr: = RoAssets.sprite([key])
  	var s: = Sprite3D.new()
-@@ -18906,11 +19159,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
+@@ -18906,11 +19120,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
  		"card":
  
  
@@ -1325,7 +1021,7 @@ index 60ca0fa..26c9509 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/player.gd b/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
-index 15ec2fe..62e821f 100644
+index 15ec2fe..a9bf0de 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -1365,7 +1061,7 @@ index 15ec2fe..62e821f 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v32 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0"
++const MOD_TAG: = "mod-v26 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 stats_w=12 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8"
 +
  
  signal leveled_up
