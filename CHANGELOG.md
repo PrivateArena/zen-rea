@@ -10,6 +10,118 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-11** — **revert: the v29 Tide-unstick (§35) + the v30 ranged push-in (§36) are out of the tree (built `f226fa25d8d0ff4b…`, NOT installed)** — the play-test verdict on the installed v33 pack came back "doesn't fix enemy unable to kill issue", so the three commits that carried the two knobs (97f4911, 13fcbf3, ba89162) are reverted to keep the patch lean.
+Gone: `MOD_TIDE_UNSTUCK` / `MOD_TIDE_SHIELD`, the `tide_due` release in `Enemy.tick`, the `_tide()` stamp in `horde_arcade.gd`, `MOD_RANGED_PUSH` and the hold-line push in `enemy.gd` — the shipped Tide shield and the shipped ranged stand-off behave exactly as they did before v29.
+Docs §35/§36 deleted with them; v31/§37 had already been reverted, so §35–§37 are permanent gaps (the house rule never renumbers) and the §37 pointers inside the §38/§39 text dangle by design.
+Everything after them — the drop-rate + Morroc retune, §38, §39 — is untouched; the next `./build.sh --deep --install` is what puts the lean pack into `user://patches/`.
+
+---
+**2026-12-09** — **mod v33: altars spawn 7-10 tiles from the hero instead of 25-30 (built + installed `83fae819950bb7a5…`)** —
+"about 1/2 of screen away … sometimes it spawns behind a wall or totally on the other side of the map". One
+const was doing it: `ALTAR_DIST: = [25.0, 30.0]` (`game_data.gd:12067`), read by `Altars._free_spot()` as the
+ring to sample. Full write-up **§39**.
+
+**The shipped ring is not "half the screen", it is off it.** A tile is a world unit (`ro_map.gd:793
+cell_center`), the hero walks 4 u/s (`player.gd:539`), so 25-30 tiles is **6.25-7.5 s** of running, and the
+camera is a **30 °** cone (`main.gd:1566`) on a 9-70 unit boom: modelling the frustum against the ground plane,
+an altar at 25 tiles is on screen in **13 %** of the bearings at the default field zoom (cam 42) and in **0 %**
+at cam ≤ 24 — hence "other side of the map". **7-10 tiles** is 100 % of bearings at cam ≥ 30, 91 %/74 % at
+cam 24, and 1.75-2.5 s of walking (§39.1).
+
+**Why it is not closer than that, and why a run-through still cannot take an altar** (the player's own
+"3 s to choose … no running through it isn't an issue", confirmed by the maths): the pick is a **stand-in**
+channel of `ALTAR_CHANNEL 2.0` s inside `ALTAR_RADIUS 1.8` with `ALTAR_GRACE 1.0` before `ALTAR_DRAIN 1.0`
+starts bleeding it. Crossing a 3.6-tile disc at 4 u/s is inside for **0.9 s** — it cannot fill. And
+`ALTAR_MIN_GAP 4.6` > 2 × 1.8, so two waiting altars never share a footstep: the mis-pick the player asked
+about is bounded by the *separation*, which is untouched, not by the spawn radius. Hence `MOD_ALTAR_MIN 4.0`
+as the hard floor of the fallback rungs (§39.2).
+
+**Shape: three consts, two rewritten lines, one new function, one new probe.** `MOD_ALTAR_DIST [7,10]`,
+`MOD_ALTAR_WIDE 18.0`, `MOD_ALTAR_MIN 4.0` in `game_data.gd:12068-12081`, under the const they replace; the
+shipped `ALTAR_DIST` stays at `[25,30]` and is still read as the outer bound of the last band and the radius of
+the shipped 8-direction projection, which survives **line for line** as the last rung. `_free_spot()` is now a
+ladder (7-10 → 7-18 → 4-30 → projection at 7 → shipped projection at 25), `_free_spot_aim()` takes the
+closest of the 8 rays instead of the first and holds back a point the wall-snap dragged inside the standoff.
+Only the two `_free_spot_try()` argument lists were rewritten (both in `lint-allow.txt`); the rest of the
+function was moved, not edited. New `user://mod_probe_altar.txt`: `rung[…]=[a,b,c,d,e]`, `dist=`, `none=`,
+throttled to `MOD_PROBE_MS` (§39.3).
+
+**Verified by replaying the shipped search on the developer's own stage grids**, not by reasoning: the whole
+placement path re-implemented in Python over the 19 real `assets/ro/maps/<map>.gat` walk grids that a `STAGES`
+row names, 475 random hero positions, with the game's own filters (`find_point_around` 40 samples, 24
+candidates, `walk_steps ≤ straight × 1.42 + 10`, `ALTAR_APART 9.0`, `span 40` reach BFS). **Rung 1 answered
+475/475** — the tight ring is no harder to satisfy than the far one — distances 7.0-10.0 (p50 8.4), walk/straight
+median 1.3 (same as shipped), zero lost altars. Second and third altars keep p50 12.2 / min 5.0 tiles of
+separation, **0 % under the 4.6 floor** (§39.4).
+
+Left as shipped: `ALTAR_RADIUS`, `ALTAR_CHANNEL`, `ALTAR_GRACE`, `ALTAR_DRAIN` (the pick itself),
+`ALTAR_MAX 5` / `ALTAR_EVERY [60,90]` / `ALTAR_LIFE 120` (cadence — the altar is nearer, not more frequent),
+`ALTAR_APART` / `ALTAR_MIN_GAP` (the anti-mis-pick rule), `ALTAR_WALK_MULT` / `ALTAR_WALK_SLACK` (the
+no-altar-behind-a-wall filter) and every `spawn(force, where)` call that carries its own coordinates (§39.5).
+**Play-test (PLAN §1)**: if an altar still reads as far, the probe answers before the const is touched —
+`MOD_ALTAR_DIST` is one line: `[6,9]` tighter, `[9,13]` looser.
+
+---
+**2026-12-08** — **mod v32: the base legendary rate ×4 and the Unique rate ×4, and the 0.3.0 set-gate that had
+been eating a third of them (built + installed `b354ca450df12af9…`)** — the report was a feeling with two numbers
+under it: "back then there were runs that I got 50-100+ legendary, now it feels a bit off", a 40:06 Mjolnir Dead
+Pit · Hell 15 · Hard · Frenzy ×2 · Stalker clear carrying **Legendary (21)**, against about **7 pieces per 10 min**
+now. Full write-up **§38**.
+
+**Nothing in the rate table moved.** `LEGENDARY_CHANCE 0.0075`, `ELITE_LEGENDARY_CHANCE 0.0008`,
+`LEGENDARY_MIN_TIME 200.0`, `HELL_LEGEND_* 0.0008` are byte-identical across all five pristine tags we hold
+(`git show v0.2.3-decompiled … v0.3.4.1-decompiled`), and so is `ALTARS.loki.mods.legend: 0.005` — Loki has been
+worth **+0.5 %** since 0.2.3 (§38.1). What 0.3.0 actually shipped is a *discard*, new in
+`equipment.gd:861-867` with no 0.2.12 equivalent: a legendary picked from the general pool whose set is not
+whitelisted for the current map (`STAGE_SETS`, 1-2 of the 15 gated sets) is thrown away with probability
+`1 - LEGENDARY_REDIRECT` = **0.7**. Counted out of the live tables, not simulated: 60 of the 86 general-pool
+legendaries are set pieces and 56 of those 86 are off-map on a typical stage, so 65.1 % × 70 % = **45.6 % of
+general-pool wins are voided**, and that pool carries 70 % of all wins (`LEGENDARY_WEAPON_SHARE 0.3`) = **≈32 %
+of every legendary a normal map produces never reaches the floor** (§38.2).
+
+**The player's own diagnosis was right about the effect and wrong about the number, and both are recorded.**
+"before, picking up Altar of Loki +2 %, now it's +0.5 %" — the HUD figure is `legend_bonus` (`hud.gd:3072`),
+which is *additive*: `danger_legend(danger) + FEATURED_LEGEND` at `main.gd:2097` plus **0.005 per Loki taken**
+(`altars.gd:596`). A +2 % reading is therefore four to five Loki altars in one run, which `ALTAR_MAX: = 5` still
+allows and which the 0.3.0 `Temple.weight()` decays (`ALTAR_REPEAT_K 0.6` per copy already drawn, `ALTAR_LAST_K`
+0.2 if it was last, four new tier-gated altars in the pool) now make rare. Stacking died; the value never lived.
+The verdict stood anyway: *"only increase the base rate of legendary and unique gears, leave the altar alone to
+keep changes minimal"* (§38.3).
+
+**Shape: two consts, five rewritten lines, zero call sites.** `MOD_LEGEND_MULT: = 4.0` and
+`MOD_UNIQUE_MULT: = 4.0` (`game_data.gd`, next to the consts they modulate) scale the shipped consts **in
+place** — `LEGENDARY_CHANCE 0.0075 → 0.03`, `ELITE_LEGENDARY_CHANCE 0.0008 → 0.0032`, `UNIQUE_MVP_CHANCE 0.017
+→ 0.068`, `UNIQUE_BOSS_CHANCE 0.0012 → 0.0048`, `KARMA_UNIQUE_CHANCE 0.017 → 0.068`. Not a multiplier at the roll
+site, because the Bestiary odds panel reads those same consts (`bestiary.gd:987/989/1055`) and would print a
+number the game no longer uses — the `MOD_REFINE_MULT` rule (§25): every percentage shown stays true.
+`legend_bonus` is untouched, so **no altar is buffed here**, exactly as instructed. Verified by headless Godot:
+`legend=0.03 elite=0.0032 mvp=0.068 boss=0.0048`; the `--deep` decompile returns all five lines as expressions
+(`verify/rt/game_data/game_data.gd:11073`) because GDScript does not fold a const expression.
+
+**Uniques are the coin knob, and that is the stated goal.** `LEGEND_COINS = {"legendary": 1, "unique": 3}`
+(`equipment.gd:1332-1337`) — one Unique sold is three Altair coins, `LOADOUT_MAX_UNIQUE: = 1` means the second
+one is worth nothing but coins, and Altair's Star Smith level 5 costs 3000 of them, so ×4 uniques ≈ ×4 the
+biggest single coin source per MVP clear (§38.5). Left as shipped: the altar table, `LEGENDARY_REDIRECT`,
+`LEGENDARY_MIN_TIME`, `UNIQUE_OWNED_MULT` / `UNIQUE_HELL_MULT` (they ride on top), `LEGEND_COINS` (§38.6).
+
+**Play-test must be measured at a fixed map, danger, Hell and time.** `legend_chance` is one expression whose
+base is now 4× while its bonus term is not, so a bonus-heavy deep-Hell build gains proportionally less than a
+fresh one, and `LEGENDARY_MIN_TIME` still forbids any legendary before 3:20 — a 10-min run spends a third of
+itself outside the window (§38.8). Two knobs are queued against the next verdict, not shipped (PLAN §1.5):
+`MOD_LEGEND_MIN_TIME` (kill the 200 s lockout — the highest-value change for short farming runs) and the gate
+itself, where `LEGENDARY_REDIRECT 0.3 → 1.0` is worth 1.47×, more than a third of the ×4. If 28-per-10-min overshoots, the
+fix is one number on `MOD_LEGEND_MULT` (2.5 puts a 40-min run back at the remembered 50-100 band), not a revert.
+
+**Housekeeping found while wiring the probes:** `MOD_PROBE_DIR = "user://"` is a *relative* path to GDScript, so
+every probe opened relative to the **current working directory** — `play.sh` (cwd = repo root) wrote
+`./saves/mod_probe_*.txt` (followed by `layer_env.sh`, §31) and `play.sh --isolate` wrote
+`./work/70_play_userdata/mod_probe_*.txt` instead of the sandboxed `user://` it was built for; the engine's real
+`user://` was never the destination. `play.sh --probe` had been finding the files only because it globs the
+relocated `user://` too. Not fixed here (a path change is a behaviour change and §30's probe readings were taken
+under it), recorded as PLAN §1.5; note that `godot --path X` does **not** move the project's data dir, so the fix
+is to read `OS.get_user_data_dir()` at open time, never to bake a path in at pack time.
+
+---
 **2026-12-07** — **mod v28: the Kafra walk always offers the four blessings worth taking (built
 `ec19f182a6245ca1…`, NOT installed)** — the ask was a pick list: Kafra walks in "every few minutes offering
 blessings", and "set the other blessings to 0 %, keep only sweep, star, emperium, ymir … the rest won't as they are

@@ -4,11 +4,13 @@ The ordered todo list. Completed steps do not belong here — they go to `CHANGE
 taught something, to the right `work/60_patches/docs/*.md` file as a new § (+ a row in `PATCH_SYSTEM.md`).
 Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v28 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v33 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
 
-Built (`work/60_patches/out/patch_0.3.4.1.pck`, sha `ec19f182a6245ca1…`). v25 (`9b1ae93a706f5b57…`) **is installed and
-was play-tested** ("10× better"); v26 = v25 + the drop-glow cap (§32), v27 = v26 + the death-cosmetic vanish (§33) and
-v28 = v27 + the fixed four-card Kafra offer (§34) — all three still owe a verdict on the rows below.
+**v33 (`83fae819950bb7a5…`) IS installed** — the 7-10 tile altar ring (§39), on top of the ×4 base legendary / ×4 Unique rate (§38) and the release-1987 drop-rate + Morroc retune.
+Since that build the tree lost three knobs by revert: v29 Tide shield + v30 ranged push-in (§35/§36 — the verdict on the installed pack: the "enemy unable to kill" report survived both) and v31 branch cadence (§37, never installed), so the installed pack still carries §35/§36 but the tree does not.
+The lean rebuild (`f226fa25d8d0ff4b…`, built 2026-12-11, NOT installed) is what the next `./build.sh --deep --install` ships.
+v25 (`9b1ae93a706f5b57…`) **was play-tested** ("10× better"); v26 = v25 + the drop-glow cap (§32), v27 = v26 + the death-cosmetic vanish (§33), v28 = v27 + the fixed four-card Kafra offer (§34), v32 = v28 + the retune + the legendary/unique rate (§38) and v33 = v32 + the altar ring (§39) — v32/v33 still owe a verdict on the rows below.
+If an altar is still "far", read `mod_probe_altar.txt` (§39.3) before touching the const.
 Since 2026-12-08 the save lives in `<repo>/saves/…` (HDD) and `play.sh` archives it before every launch
 (§31) — the first launch is therefore also the first backup; check `saves/backup/` once. v24 = v23 re-applied onto that
 layer, and v23 = v22 onto 0.3.4: `layer_diff` found **no balance const changed** in either port, so nothing was
@@ -32,7 +34,9 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 | **Kafra offer (§34, new in v28)** | every Kafra walk shows the same row — Emperium + Limpieza Kafra + Poder del Nivel 99 + Corazón de Ymir (Ymir only on a stage whose MVP the raid layer supports, which is the developer's own gate) — and Golpe al MVP / Golpe a la Valkyria / Poring Dorado never appear. At Sage `kafra_walk` **1** the row is now 4 cards, not 3. Golden Porings must still show up on their own timer, and a pending Ymir/Star/Emperium effect must still behave as before | `MOD_KAFRA_KEEP` (`game_data.gd:14160`): add an id back to re-offer it, `[]` for the shipped 50 %-per-blessing lottery |
 | **horde card pickups** (§30, new in v25) | a horde run that collected 40 372 copies used to write the whole 1 MB profile to disk once per copy: no hitch storm on pickup, pile labels read `Carta: X  xN`, `mod_probe_cards.txt` shows the new `growth:` line and a `total=` that still matches what you picked up | nothing to retune - if it still hitches, read the new `cardlag:` line first (PLAN §2, and §30.5: a `--…-test` flag never runs our layer) |
 | **MVP cards** (§23) | `mod_probe_cards.txt` counts real pickups: expected ~17/run at `2.4` (was ~7); during a featured/horde window the roll still saturates at 1.0 (§27.1c) | `MOD_MVP_CARD_MULT` (`game_data.gd:13765`) |
+| **legendary + Unique rate (§38, new in v32)** | **measure at a fixed map/danger/Hell and run length**, then read `Legendary (N)` on the MVP-defeated screen: the base item roll went 0.75 % → **3.00 %** and the elite roll 0.08 % → 0.32 %, so the 7-pieces-per-10-min baseline should land near **28** (and the remembered 21-per-40-min screenshot near 84). Uniques went 1.7 % → **6.8 %** per MVP, 0.12 % → 0.48 % per Treasure Box, same for the karma route MVP, and the Bestiary odds panel shows the new numbers, not the shipped ones. Two things will make it *look* like the knob missed: the first **3:20 of the run cannot produce a legendary at all** (`LEGENDARY_MIN_TIME`, §37.8) and on a normal map the 0.3.0 set-gate still voids **≈32 %** of the wins (§37.2) | `MOD_LEGEND_MULT` / `MOD_UNIQUE_MULT` (`game_data.gd:11062` / `:10441`) — 2.5 puts a 40-min run back at the remembered 50-100 band; nothing else to touch |
 | **altar mix** (§27.3) | useful altars 86 % of spawns (Emperium ≈1 in 5); `freyr`/`ullr` appear at their shipped weight on purpose; `eir`/`skadi`/`vidarr` need Temple tier 3/3/5 | `MOD_ALTAR_W` (`game_data.gd:12150`) — read inside `Temple.weight()`, which ships in the **bridge** now |
+| **altar distance (§39, new in v33)** | the rune disc appears within a ~2 s walk **and stays in frame** (7-10 tiles, p50 8.4 measured on the real stage grids) — never under the hero: walking *through* one must still not take it (0.9 s inside a 3.6-tile disc vs a 2 s channel), and two waiting altars must never be standable-at-once (`ALTAR_MIN_GAP 4.6` > 2 × `ALTAR_RADIUS 1.8`). Watch the two failure directions: "I cannot see it" → the probe's `rung[…]=[a,b,c,d,e]` tail (rungs 2-5 = the ring was blocked where the hero stood); "it took the wrong one / it popped on me" → `dist=` below 7.0 | `MOD_ALTAR_DIST` (`game_data.gd:12066`): `[6,9]` tighter, `[9,13]` looser; `MOD_ALTAR_MIN` (`:12071`) is the floor the fallbacks may not cross; `./build.sh --restore` = the shipped 25-30 |
 | **Star Crumb** | at `MOD_CRUMB_MULT 1.25` crumbs should be ≈+25 % over shipped, incl. the Golden Poring source | `main.gd:303` |
 | **Sword Wings** (§28, guide §13) | Thief can equip the `slots 3` / awakened pair of another class; assigning it in the Kafra moves the class's whole `+N` onto it and leaves the old pair `+0 · Sin equipar`; `Plumas de Valkyria` unchanged across the swap; the retired pair sells in the warehouse (a `+10` one needs right-click *Desbloquear* first); the hint under the ladder reads "Cualquier clase puede llevarlas…" | `MOD_WINGS_FREE/_TRANSFER/_SELL/_REAWARD` (`game_data.gd:10359` ff., above `WING_REFINE_MAX`) |
 | **NEW in 0.3.4.1 — horde difficulty** (§29.5) | the horde now also throttles on **kills/sec**: a slow-clearing build sees HP growth clamped to ×1 and ×0.5 (below 0.6 / 0.3 × `HORDE_KILLS_S`), and the fast-track needs `kps >= HORDE_KILLS_S`; `HORDE_RETUNE_UP` fell 10 → 3, so a horde run is materially easier to keep under than in v18-v23 notes | nothing modded — if it is still wrong, a `MOD_HORDE_*` knob is a new decision, not a port |
@@ -42,6 +46,29 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 | untouched by design | the 0.3.x additions: horde arcade + the 0.3.4 **horde cards/descent/rift FX** (§29.4), Temple (donate/tier/prayer/constancy pity), boss rush, Einherjar hall, druid, sniper, metronome, `pacts2`/`pacts3`, town/chat/`build_manager` UI, the older `rebel`/`thief_arts`/`job_board`/`kafra_walk`/`build_card`, world bosses, combos | — |
 
 If a probe file is missing, the mod is not mounted (that is what `--status` and `--layer game_data.gdc` are for).
+
+## 1.5. Two knobs held back from v32, plus a probe-path bug *(decide after the §38 play-test)*
+
+1. **`MOD_LEGEND_MIN_TIME`** — `LEGENDARY_MIN_TIME: = 200.0` (`game_data.gd:11188`, pristine `:11128`) gates any
+   legendary until 3:20 into the run (`equipment.gd:813`, `can_legend`). In a 10-minute farming run that is a third
+   of the window thrown away, and it is the single biggest reason the ×4 will feel smaller than 4× on short maps.
+   A knob defaulting to `0.0` is one const + the `can_legend` line, same shape as §38.4. Wait for the §38 verdict:
+   if the count already lands near 28 per 10 min, the lockout is what is left.
+2. **`LEGENDARY_REDIRECT`** — the 0.3.0 set-gate that discards **≈32 %** of legendary drops on any ordinary map
+   (§38.2, `equipment.gd:861`). `0.3 → 1.0` is worth 1.47×, i.e. more than a third of the ×4 that just shipped, and
+   it fixes the *regression* instead of papering over it. Held back because v32 was scoped to a rate change; if
+   the play-test says "better but still not 4×", this is the line to move, not `MOD_LEGEND_MULT`.
+3. **`MOD_PROBE_DIR` is not a `user://` path** — every mod probe writes to
+   `MOD_PROBE_DIR = "user://"` (`main.gd:150`, `enemy.gd:281`, `player.gd:35`, `tower_traps.gd:7`, `karma.gd:9`,
+   `tower_run.gd:4`, `morroc_event.gd:5`) but a relative `FileAccess` path resolves against the **current working
+   directory**, and `godot --path X` does not change it. So `play.sh` (cwd = repo root) really wrote
+   `./saves/mod_probe_*.txt` — which §31's relocation happens to point at the real `user://` — while
+   `play.sh --isolate` wrote `./work/70_play_userdata/mod_probe_*.txt` next to the sandbox instead of inside it, and
+   the engine's own `user://` received nothing. `play.sh --probe` never noticed because it globs the relocated user
+   dir too. The fix is to open at `OS.get_user_data_dir() + "mod_probe_….txt"` (seven sites, or one shared
+   helper) — `godot --path X` does **not** move the project's data dir, so a path baked at pack time would be
+   wrong for `--isolate` anyway. Not urgent, but any §30-style
+   "read the probe" instruction is reading a file whose location depends on where the game was launched from.
 
 ## 2. Horde card-pickup lag — confirm the fix, then the two remaining suspects *(human play-test + maybe a new mod)*
 
