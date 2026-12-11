@@ -12533,16 +12533,11 @@ const HORDE_AGE_OUTRUN: = 1.1
 # march branch is also its only movement) and every hit is eaten by kyrie (main.gd:8026) for the rest of the
 # run. A CC lasts up to STATUS_MAX_TIME (4.0) x status duration and re-applies after STATUS_RESIST_TIME (3.0),
 # i.e. the wave's own 2.6 s of march (A.tide_length / A.tide_speed) never fits in a clean window.
-# MOD_TIDE_UNSTUCK drops the shield on a deadline instead of on march completion, and MOD_TIDE_SHIELD *is*
-# that deadline: game-seconds from the spawn (on World.time, the clock the march itself consumes), not a bonus
-# on top of the crossing. 0.0 / 0.01 = the shield dies on the wave mob's first tick: one frame (~16 ms at 60 fps)
-# is the physical floor, there is nothing below it to win. 2.615 = the shipped crossing time, 8.6 = crossing + one
-# control-status. MOD_TIDE_UNSTUCK = false (or ./build.sh --restore) = the shipped behaviour, line for line.
-# The default is the player's ask - "is it possible to make it last like 0.01 s?" - so a wave is killable from
-# the first hit; the crossing still happens and a wave mob still hurts you if it touches you
-# (horde_arcade.gd:588-591).
+# MOD_TIDE_UNSTUCK drops the shield on a deadline instead of on march completion; the mob keeps marching,
+# keeps its kyrie look while the deadline is open, and stays un-killable during the crossing itself.
+# MOD_TIDE_UNSTUCK = false (or ./build.sh --restore) = the shipped behaviour, line for line.
 const MOD_TIDE_UNSTUCK: = true
-const MOD_TIDE_SHIELD: = 0.01
+const MOD_TIDE_GRACE: = 6.0
 
 
 

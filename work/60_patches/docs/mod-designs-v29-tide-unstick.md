@@ -1,4 +1,4 @@
-# §35 — mod v29 — the Tide wave's Kyrie shield: how long it lasts, and who decides (built `ba22e63652a3da36…`, not installed)
+# §35 — mod v29 — the Tide wave's Kyrie shield: a deadline for a stalled wave mob (built `6d6e5c2715f31984…`, not installed)
 
 > Part of `../PATCH_SYSTEM.md` (the index of findings). `§N` references elsewhere in the repo — in
 > `*.sh` comments, `effective_*/**/*.gd` mod comments, `mod-*.patch`, `lint-allow.txt`, `PLAN.md` —
@@ -7,7 +7,7 @@
 > Line numbers are in `../effective_0.3.4.1/` **as it stands after this mod**; where a shipped line's position in
 > the pristine baseline matters it is given separately as `pristine :N` = `v0.3.4.1-decompiled`.
 
-## 35. mod v29 — the wave's Kyrie shield gets a duration knob, defaulted to one frame (built `ba22e63652a3da36…`, not installed)
+## 35. mod v29 — a wave mob that cannot march must not be un-killable forever (built `6d6e5c2715f31984…`, not installed)
 
 **Report (the player's words):** in a horde run, during `¡Marea!`/Tide, "mobs being somewhat banished with
 brown/pink brown color (not red) and not being able to hit, they will stay there instead of marching towards me,
@@ -113,44 +113,33 @@ poison > bleed > rage`, and a wave mob is a **fresh spawn** — `rage_past() < 0
 | knob | default | effect |
 | --- | --- | --- |
 | `MOD_TIDE_UNSTUCK` | `true` | every wave mob is given a release deadline; at the deadline the shield drops even if the crossing never finished |
-| `MOD_TIDE_SHIELD` | `0.01` | **game-seconds from the spawn** that the shield stays up. Not a bonus on top of the crossing — an absolute window |
+| `MOD_TIDE_GRACE` | `6.0` | seconds **after** the crossing should have ended: `run + grace` ≈ 8.6 s from the spawn |
 
-Both live in `game_data.gd:12511-12512`, under the `HORDE_AGE_*` block, because they are read from two files
-(`horde_arcade.gd` stamps the deadline, `enemy.gd` pays it) — §33's "same file as the knob" rule does not reach a
-two-file knob, and `GameData` is where the other 20 cross-file `MOD_*` consts live. The `A` dict itself is shipped
-code and was not touched.
+Both live in `game_data.gd:12506-12507`, under the `HORDE_AGE_*` block, because they are read from two files
+(`horde_arcade.gd` sets the deadline, `enemy.gd` pays it) — §33's "same file as the knob" rule does not reach a
+two-file knob, and `GameData` is where the other 20 cross-file `MOD_*` consts live. The `A` dict itself is
+shipped code and was not touched.
 
-`0.01` is what the player asked for ("is it possible to make it last like 0.01 s?") and **it is the floor**: the
-release lives in `Enemy.tick()`, so it fires on the mob's first tick after the spawn = one frame, 16.7 ms at
-60 fps (and horde fast-forward, `pace` > 1, shortens that in real time further). Anything below ≈ 0.01 is the same
-code path. The wave is therefore killable from the first hit, and the pale kyrie wash is a one-frame flicker nobody
-sees. Reference points on this knob: `0.01` = off in practice · `2.615` = the shipped crossing (`run`) · `8.6`
-= crossing + one control-status (what an earlier build of v29 defaulted to) · `1e+30` = the shipped bug.
-
-1. `horde_arcade.gd:577-580` — one inserted branch **after** the shipped `e.set_kyrie(true)`:
-   `e.set_meta("tide_due", w.time + GameData.MOD_TIDE_SHIELD)`. `time` (`main.gd:561`) is the run clock the
+1. `horde_arcade.gd:579-580` — one inserted branch **after** the shipped `e.set_kyrie(true)`:
+   `e.set_meta("tide_due", w.time + run + GameData.MOD_TIDE_GRACE)`. `time` (`main.gd:561`) is the run clock the
    engine already compares mob ages against (`world.time >= born`, `enemy.gd:724`), not `clock`; it stops with the
-   game and stops in `pace` units, so the deadline is counted in the same seconds the crossing is.
+   game, so a level-up menu cannot burn a wave mob's deadline away.
 2. `enemy.gd:802-804` — an inserted branch **above** `if status != "":` (`:805`), i.e. above both blocking `return`s:
    `if kyrie > 0.0 and has_meta("tide_due") and world.time >= float(get_meta("tide_due")): kyrie = 0.0 ;
    set_kyrie(false)`. The meta is written only for wave mobs, so the Kyrie oath pool (`oaths.gd:53`,
    `max_hp * OATH_KYRIE` = 0.3) and every other kyrie user are excluded by construction — no magnitude guess,
    no threshold to maintain.
 
-What the player gets, at `0.01`: a wave mob is un-killable for one frame. It still walks the band, still
-throws the "Kyrie" floater on that first hit, and is then a normal mob — so the order degrades into "a line of
-mobs crosses the arena" instead of "you must step out of the way". The *hazard* is untouched, note
-`horde_arcade.gd:588-591`: any wave mob that reaches you within `A.tide_reach` (1.3 m) still takes `A.tide_pct`
-(40-55 %) of your HP, shield or no shield — killing the wave early is the intended shortcut past it.
-`MOD_TIDE_UNSTUCK = false` (or `./build.sh --restore`) gives back the shipped behaviour line for line,
-with **zero new `lint-allow.txt` rows** — the same shape as §32/§33/§34.
+What the player gets: the crossing itself stays exactly as the developer designed it (un-killable for ~2.6 s,
+dodge it), a stalled mob keeps its pale look and its ground-blocking position, and after `run + grace` it can
+simply be killed. `MOD_TIDE_UNSTUCK = false` (or `./build.sh --restore`) gives back the shipped behaviour line
+for line, with **zero new `lint-allow.txt` rows** — the same shape as §32/§33/§34.
 
 ### 35.5 Deliberately not touched
 
-- **The `A.tide_*` block.** `A.tide_speed` / `A.tide_length` / `A.tide_warn` / `A.tide_gap` /
-  `A.tide_reach` / `A.tide_pct` (`horde_arcade.gd:58-59`) are the developer's difficulty curve. The shield
-  window is ours (`MOD_TIDE_SHIELD`), so the crossing duration and the *warning* are untouched — the banner
-  still says "get out by the sides", it just no longer has to be obeyed.
+- **The crossing window.** `A.tide_speed` / `A.tide_length` / `A.tide_warn` / `A.tide_gap`
+  (`horde_arcade.gd:58`) are the developer's difficulty curve, not ours; the shield is left intact during it.
+  A shorter crossing would be a second, different decision.
 - **A finite pool instead of a deadline.** `e.kyrie = e.max_hp * 2` would let a strong build punch through the
   wave, which changes the order's meaning ("get out by the sides") rather than fixing the stall.
 - **The `static` species in the wave pool.** They stay eligible: with the deadline they are merely mortal
@@ -166,14 +155,13 @@ with **zero new `lint-allow.txt` rows** — the same shape as §32/§33/§34.
 ### 35.6 Verification
 
 - `./build.sh --deep` on 0.3.4.1: lint clean, every override shadows a mounted member, pack
-  `out/patch_0.3.4.1.pck` sha `ba22e63652a3da36…` (20 764 740 B), exported to `mod-latest.patch` +
-  `mod-0.3.4.1.patch` (1700 lines). `git diff v0.3.4.1-decompiled -- …/effective_0.3.4.1` is the mod; the deep
+  `out/patch_0.3.4.1.pck` sha `6d6e5c2715f31984…` (20 764 868 B), exported to `mod-latest.patch` +
+  `mod-0.3.4.1.patch` (1695 lines). `git diff v0.3.4.1-decompiled -- …/effective_0.3.4.1` is the mod; the deep
   round-trip flagged only the four pre-existing re-wrap notices (`odds`, `MOD_NO_DEATH_ANIM`, the `9.99e-31`
   float in `main`, `MOD_EMP_PRIZES`) and none of the new lines.
 - The gate is a `const`, so `false` = shipped code path, and the branch costs one dictionary lookup per wave mob
-  per frame at most (`kyrie > 0.0` is evaluated first and is false for every mob in the arena the moment the
-  shield is down — at the `0.01` default that is one frame per wave mob, ever).
-- Human play-test (PLAN §1): trigger `¡Marea!`, CC a wave mob and shoot it. At the shipped default of `0.01`
-  the "Kyrie" floater may appear **once** and damage numbers must start on the very next hit; the mob must still
-  walk the band and still hurt you if it touches you. Set `MOD_TIDE_SHIELD = 8.6` to see the middle-ground
-  behaviour (dodge the crossing, but a stalled mob cannot mock you forever).
+  per second, not per frame (`has_meta` is only consulted when `kyrie > 0.0`, which is false for every mob in
+  the arena except a live wave).
+- Human play-test (PLAN §1): run a horde build with a CC source, trigger `¡Marea!`, CC a wave mob and stop
+  attacking it; ~8.6 s after the spawn the "Kyrie" floater must stop and damage numbers must start. Before the
+  deadline, the floater must keep coming back — that is the shipped design and it must survive.

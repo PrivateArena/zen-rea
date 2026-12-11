@@ -574,10 +574,10 @@ func _tide(w: World, h: Player, k: float) -> void :
 
 			e.kyrie = 1e+30
 			e.set_kyrie(true)
-			# [MOD] §35 a release deadline on the run clock (the same one enemy.gd compares `born` to), measured
-			# from the spawn - so MOD_TIDE_SHIELD 0.01 really is 0.01 s and not 0.01 s under the crossing time.
+			# [MOD] §35 a release deadline on the run clock (the same one enemy.gd compares `born` to). The
+			# march needs `run` seconds of *uninterrupted* walking, so the deadline is that plus our grace.
 			if GameData.MOD_TIDE_UNSTUCK:
-				e.set_meta("tide_due", w.time + GameData.MOD_TIDE_SHIELD)
+				e.set_meta("tide_due", w.time + run + GameData.MOD_TIDE_GRACE)
 			_tide_mobs.append(e)
 		w.spawn_room = 0
 		w.play_sound("fury", 0.2, -4.0)

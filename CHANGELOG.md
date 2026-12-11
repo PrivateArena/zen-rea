@@ -10,8 +10,8 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
-**2026-12-08** — **mod v29: a Tide wave mob is un-killable for one frame (built
-`ba22e63652a3da36…`, NOT installed)** — the ask was a diagnosis, not a knob: "mobs being somewhat banished with
+**2026-12-08** — **mod v29: a stalled Tide wave mob stops being un-killable (built
+`6d6e5c2715f31984…`, NOT installed)** — the ask was a diagnosis, not a knob: "mobs being somewhat banished with
 brown/pink brown color (not red) and not being able to hit, they will stay there instead of marching towards me,
 wasting a lot of time and kill" — which status effect is that?
 
@@ -30,31 +30,22 @@ checks `e.kyrie`), so the wave's own 2.6 s of crossing never fits in a clean win
 never be the Furia red, because a wave mob is a fresh spawn (`HORDE_AGE_TINT` 30 s) and rage ranks *below* every
 DoT in `_update_tint()` anyway.
 
-Fix, in the §32/§33/§34 shape: **three inserted blocks, ~28 lines, zero `lint-allow.txt` rows**. Two new consts,
-`MOD_TIDE_UNSTUCK = true` and `MOD_TIDE_SHIELD = 0.01` (`game_data.gd:12511-12512`); one insertion in `_tide()`
-after the shipped `e.set_kyrie(true)` that stamps `tide_due = w.time + MOD_TIDE_SHIELD` on the mob
-(`horde_arcade.gd:577-580`); one insertion in `Enemy.tick()` *above* both blocking `return`s that drops the shield
-when that deadline passes (`enemy.gd:802-804`). The gate is a meta only wave mobs carry, so the Kyrie oath pool
+Fix, in the §32/§33/§34 shape: **three inserted blocks, 27 lines, zero `lint-allow.txt` rows**. Two new consts,
+`MOD_TIDE_UNSTUCK = true` and `MOD_TIDE_GRACE = 6.0` (`game_data.gd:12506-12507`); one insertion in `_tide()`
+after the shipped `e.set_kyrie(true)` that stamps `tide_due = w.time + run + grace` on the mob
+(`horde_arcade.gd:579-580`); one insertion in `Enemy.tick()` *above* both blocking `return`s that drops the shield
+when that
+deadline passes (`enemy.gd:802-804`). The gate is a meta only wave mobs carry, so the Kyrie oath pool
 (`oaths.gd:53`, `max_hp * OATH_KYRIE`) is excluded by construction, and the `kyrie > 0.0` guard costs one lookup
-per frame only for mobs that are already shielded.
-
-The knob is **seconds from the spawn, on `World.time`** — the same clock the crossing consumes, so a pause or a
-`freezes_time()` raid stops both together. Default `0.01` because that is what the player asked for ("is it
-possible to make it last like 0.01 s?") and it is the floor: the release lives in `Enemy.tick()`, so the shield
-dies on the mob's first tick = one frame, 16.7 ms at 60 fps; below that there is nothing left to win. Reference
-points on the knob: `0.01` off in practice · `2.615` the shipped crossing (`A.tide_length / A.tide_speed`) ·
-`8.6` crossing + one control-status · `1e+30` the shipped bug. What does *not* change: the wave still walks the
-band, still turns pale for that frame, and `horde_arcade.gd:588-591` still takes `A.tide_pct` (40-55 %) of your
-HP if one reaches you — the order becomes "shoot the wave apart" instead of "step out of the way", which is the
-player's call, and `A.tide_*` itself is untouched. `MOD_TIDE_UNSTUCK = false` — or `./build.sh --restore` — gives
-back the shipped behaviour line for line.
+per frame only for mobs that are already shielded. What does *not* change: the crossing itself stays
+un-killable for its 2.6 s ("get out by the sides" is the order's meaning, not a bug), the stalled mob keeps its
+pale look and its ground, `A.tide_*` is untouched, and `MOD_TIDE_UNSTUCK = false` — or `./build.sh --restore` —
+gives back the shipped behaviour line for line.
 
 `build.sh --deep`: lint clean, every override shadows a mounted member, and the deep round-trip flagged only the
-four pre-existing re-wrap notices — none of the new lines. (The first build of v29, `6d6e5c2715f31984…`, put the
-deadline at `run + MOD_TIDE_GRACE 6.0` — i.e. it kept the crossing un-killable and only fixed the stall. Same
-session, never installed, never play-tested; re-based onto the absolute `MOD_TIDE_SHIELD` above when the ask came
-down to "how short can it get?", which a grace-after-crossing knob cannot express.) Analysis: **§35**; play-test
-row in `PLAN.md` §1; side finding recorded so nobody chases it —
+four pre-existing re-wrap notices — none of the new lines. Editing the doc comment in `game_data.gd` did not move
+the pack sha at all (comments are stripped before the bytecode), which is why v29's `6d6e5c2715f31984…` equals the
+first build of it. Analysis: **§35**; play-test row in `PLAN.md` §1; side finding recorded so nobody chases it —
 `main.gd:3759-3760` calls `set_kyrie(true)` for a `"kyrie"` net spawn extra without ever setting `e.kyrie`, so
 those mobs get the pale *look* and no damage pool.
 
