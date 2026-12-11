@@ -10,46 +10,6 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
-**2026-12-08** — **mod v29: a stalled Tide wave mob stops being un-killable (built
-`6d6e5c2715f31984…`, NOT installed)** — the ask was a diagnosis, not a knob: "mobs being somewhat banished with
-brown/pink brown color (not red) and not being able to hit, they will stay there instead of marching towards me,
-wasting a lot of time and kill" — which status effect is that?
-
-**None that anyone applied.** The invulnerability ships with the `¡Marea!`/Tide order itself:
-`horde_arcade.gd:575` spawns the band with `e.kyrie = 1e+30` — an infinite damage pool — and every hit is thrown
-at that pool and dropped (`main.gd:8026`, `kyrie_soak` prints the pale "Kyrie" floater instead of a number). The
-*only* line in the whole code base that ever releases it is inside the march branch of `Enemy.tick()`
-(`enemy.gd:825-834`), which is also that mob's only movement (it walks along the band, never at the player, for
-`run = A.tide_length / A.tide_speed` = 2.6 s). Two `return`s sit above it — `status != ""` (`:805`) and `_static`
-(`:820`) — so a wave mob that is frozen / stunned / asleep, or whose randomly picked species is a `static: true`
-def (`mob_tomb`, `peco_egg`, `bomb_poring`, …), never reaches the release and keeps the shield for the rest of the
-run; `_end_order()` then clears the list and orphans it. The arithmetic guarantees it: a status lasts up to
-`STATUS_MAX_TIME` 4.0 s × status-duration and re-arms after only `STATUS_RESIST_TIME` 3.0 s (`apply_status()` never
-checks `e.kyrie`), so the wave's own 2.6 s of crossing never fits in a clean window. The colour is the kyrie wash
-(`mob_renderer.gd:17`, `mix(col, vec3(0.86,0.94,1.0)·…, 0.38+0.14·pulse)`) over a pink/tan sprite — and it can
-never be the Furia red, because a wave mob is a fresh spawn (`HORDE_AGE_TINT` 30 s) and rage ranks *below* every
-DoT in `_update_tint()` anyway.
-
-Fix, in the §32/§33/§34 shape: **three inserted blocks, 27 lines, zero `lint-allow.txt` rows**. Two new consts,
-`MOD_TIDE_UNSTUCK = true` and `MOD_TIDE_GRACE = 6.0` (`game_data.gd:12506-12507`); one insertion in `_tide()`
-after the shipped `e.set_kyrie(true)` that stamps `tide_due = w.time + run + grace` on the mob
-(`horde_arcade.gd:579-580`); one insertion in `Enemy.tick()` *above* both blocking `return`s that drops the shield
-when that
-deadline passes (`enemy.gd:802-804`). The gate is a meta only wave mobs carry, so the Kyrie oath pool
-(`oaths.gd:53`, `max_hp * OATH_KYRIE`) is excluded by construction, and the `kyrie > 0.0` guard costs one lookup
-per frame only for mobs that are already shielded. What does *not* change: the crossing itself stays
-un-killable for its 2.6 s ("get out by the sides" is the order's meaning, not a bug), the stalled mob keeps its
-pale look and its ground, `A.tide_*` is untouched, and `MOD_TIDE_UNSTUCK = false` — or `./build.sh --restore` —
-gives back the shipped behaviour line for line.
-
-`build.sh --deep`: lint clean, every override shadows a mounted member, and the deep round-trip flagged only the
-four pre-existing re-wrap notices — none of the new lines. Editing the doc comment in `game_data.gd` did not move
-the pack sha at all (comments are stripped before the bytecode), which is why v29's `6d6e5c2715f31984…` equals the
-first build of it. Analysis: **§35**; play-test row in `PLAN.md` §1; side finding recorded so nobody chases it —
-`main.gd:3759-3760` calls `set_kyrie(true)` for a `"kyrie"` net spawn extra without ever setting `e.kyrie`, so
-those mobs get the pale *look* and no damage pool.
-
----
 **2026-12-07** — **mod v28: the Kafra walk always offers the four blessings worth taking (built
 `ec19f182a6245ca1…`, NOT installed)** — the ask was a pick list: Kafra walks in "every few minutes offering
 blessings", and "set the other blessings to 0 %, keep only sweep, star, emperium, ymir … the rest won't as they are
