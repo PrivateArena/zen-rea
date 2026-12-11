@@ -10,6 +10,12 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-11** — **mod v34: the quiet stagger break — burst, stars, flash and hit-stop are off (built + installed `c1db2e3ea580e72f…`)** — player report: every boss/mini-boss break shows a light burst and ~0.5 s of lag, "pretty much every single time", CPU not the bottleneck, flashes bad for focus.
+The break FX package in `stagger.gd break_fx()` is pure presentation — ray flash + 2 ground rings + burst sprite at `MVP_FX_PRIORITY`, the looping 63-frame "stun" stars RoEffect (per-frame meshes baked on demand, trimmed after 60 s idle), a full-screen hud flash and a 0.12 s `time_scale=0.05` hit-stop — and its recurring allocations (star re-bakes after the idle trim, priority-13 flats re-created after each run's `clear_flats()`) sit exactly on the 7.5 s break cadence (`STUN 2.5 + LOCK 5.0`).
+`MOD_STAGGER_QUIET` gates one early return into a new `_quiet_break()` that keeps only the informational feedback: boss tint flash, `guard_block` + `stun` sounds, camera shake, ¡ATURDIDO! alert. Zero rewritten shipped lines, zero new lint-allow rows; A/B via `GameData.set_meta("stagger_fx_on", true)`; probe tag `stagger_quiet=1`.
+**Note:** this install also carries the lean revert of §35–§37 below, which was built-but-not-installed until now. Full write-up **§40**.
+
+---
 **2026-12-11** — **revert: the v29 Tide-unstick (§35) + the v30 ranged push-in (§36) are out of the tree (built `f226fa25d8d0ff4b…`, NOT installed)** — the play-test verdict on the installed v33 pack came back "doesn't fix enemy unable to kill issue", so the three commits that carried the two knobs (97f4911, 13fcbf3, ba89162) are reverted to keep the patch lean.
 Gone: `MOD_TIDE_UNSTUCK` / `MOD_TIDE_SHIELD`, the `tide_due` release in `Enemy.tick`, the `_tide()` stamp in `horde_arcade.gd`, `MOD_RANGED_PUSH` and the hold-line push in `enemy.gd` — the shipped Tide shield and the shipped ranged stand-off behave exactly as they did before v29.
 Docs §35/§36 deleted with them; v31/§37 had already been reverted, so §35–§37 are permanent gaps (the house rule never renumbers) and the §37 pointers inside the §38/§39 text dangle by design.

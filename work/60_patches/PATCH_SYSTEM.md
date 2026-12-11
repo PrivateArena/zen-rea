@@ -87,6 +87,7 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §38.7 | Verification | [docs/mod-designs-v32-legend-unique-rate.md#387-verification] |
 | §38.8 | Where the ×4 does and does not reach — read before the next retune | [docs/mod-designs-v32-legend-unique-rate.md#388-where-the-4-does-and-does-not-reach--for-the-next-retune] |
 | §39 | mod v33 — the altar ring 25-30 tiles → 7-10 tiles (built + installed `83fae819950bb7a5…`) | [docs/mod-designs-v33-altar-distance.md#39-mod-v33--the-altar-ring-25-30-tiles--7-10-tiles-built--installed-83fae819950bb7a5] |
+| §40 | mod v34 — the quiet stagger break: no burst, no stars, no flash, no hitstop (built + installed `c1db2e3ea580e72f…`) | [docs/mod-designs-v34-stagger-quiet.md#40-mod-v34--the-quiet-stagger-break-no-burst-no-stars-no-flash-no-hitstop-built--installed-c1db2e3ea580e72f] |
 | §39.1 | The shipped distance in units the player actually feels | [docs/mod-designs-v33-altar-distance.md#381-the-shipped-distance-in-units-the-player-actually-feels] |
 | §39.2 | Why "very close" does not mean "on me": the channel maths | [docs/mod-designs-v33-altar-distance.md#382-why-very-close-does-not-mean-on-me-the-channel-maths] |
 | §39.3 | The knob — three consts, two rewritten lines, one new function | [docs/mod-designs-v33-altar-distance.md#383-the-knob--three-consts-two-rewritten-lines-one-new-function] |
@@ -114,7 +115,7 @@ the `§` row here.
   ("a patch is a full content drop") by §29.1; §10/§14/§19 prose by §22.5 where they differ.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
-  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39).
+  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40).
   Play-test debt follows that chain.
   v29/v30 (§35/§36) and v31 (§37) were built and reverted (2026-12); the § numbers are never reused, so §35–§37 are permanent gaps.
   The §35–§37 pointers inside the §38/§39 text dangle by design.

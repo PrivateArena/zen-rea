@@ -32,6 +32,19 @@ const SMITH_STUN: = 1.5
 const SMITH_GROW: = 1.2
 const GOLD: = Color(1.0, 0.85, 0.35)
 
+# [MOD] mod-v34 (PATCH_SYSTEM §40): the boss/mini-boss break FX package in break_fx() is pure
+# presentation — a camera-facing ray flash, two ground rings and a burst sprite at
+# MVP_FX_PRIORITY, the looping 63-frame "stun" stars (a RoEffect whose per-frame meshes are
+# baked on demand, trimmed after 60 s idle and re-baked on the next break), a full-screen hud
+# flash and a 0.12 s Engine.time_scale=0.05 hit-stop. None of it is simulation; the stars and
+# the priority-13 flats are also the recurring per-break allocation — the break cadence
+# (STUN+LOCK = 7.5 s) keeps re-warming what trim_bakes()/clear_flats() evict.
+# MOD_STAGGER_QUIET replaces the package with _quiet_break(): the boss tint flash, the two
+# break sounds, the camera shake and the ¡ATURDIDO! alert — everything a player needs to know
+# the break landed. Insertion-only: the shipped break_fx() body is untouched.
+# A/B back to the shipped FX: GameData.set_meta("stagger_fx_on", true).
+const MOD_STAGGER_QUIET: = true
+
 
 
 
@@ -534,6 +547,11 @@ func gauge(world: World, e: Enemy) -> Dictionary:
 
 
 func break_fx(world: World, e: Enemy, stun: float, guest: = false) -> void :
+	# [MOD] mod-v34 (PATCH_SYSTEM §40): quiet break — skip the presentation package, keep the
+	# informational feedback. GameData.has_meta("stagger_fx_on") is the A/B back to shipped FX.
+	if MOD_STAGGER_QUIET and not GameData.has_meta("stagger_fx_on"):
+		_quiet_break(world, e, guest)
+		return
 	var at: = e.position
 	var layer: = Vfx.layer
 	var dim: = Vfx.dim
@@ -572,3 +590,20 @@ func break_fx(world: World, e: Enemy, stun: float, guest: = false) -> void :
 		world.get_tree().create_timer(0.12, true, false, true).timeout.connect( func():
 			if is_equal_approx(Engine.time_scale, 0.05):
 				Engine.time_scale = was)
+
+
+# [MOD] mod-v34 (PATCH_SYSTEM §40): the informational half of break_fx() — the same feedback
+# lines the shipped function plays (boss tint flash, guard_block + stun sounds, camera shake,
+# the ¡ATURDIDO! alert), with every Vfx/RoEffect call, the hud flash and the hit-stop removed.
+# Mirrors the shipped guest handling: no local sound for guests, alert + shake for everyone.
+func _quiet_break(world: World, e: Enemy, guest: bool) -> void :
+	e.visual.flash()
+	if not guest:
+		world.play_sound("guard_block", 0.0, 3.0 if e.is_boss else -3.0, 0.7, false, e.is_boss)
+		world.play_sound("stun", 0.0, 2.0 if e.is_boss else -4.0, -1.0, false, e.is_boss)
+	if not e.is_boss:
+		world.shake(0.15)
+		return
+	world.shake(0.55)
+	world.hud.alerts.big(TranslationServer.translate("¡ATURDIDO!"),
+		TranslationServer.translate("%s pierde el equilibrio: ¡golpea ahora!") % TranslationServer.translate(str(e.def.name)), GOLD)
