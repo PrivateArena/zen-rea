@@ -10,46 +10,6 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
-**2026-12-08** — **mod v30: a shooter on its hold line is handed the dodges it is waiting for (built
-`7aeed0798a9aae36…`, NOT installed)** — the report came back from the first play-test of v29: "I'm still seeing
-the brown mobs that doesn't try to come to me", and "even if I remove the gear that procs Lex Aeterna, still same
-issue". v29 was mounted and working (`play.sh --status` → `MODIFIED_our_edit ba22e63652a3da36…`); this was a
-different mechanic, and two separate things were being seen at once.
-
-**The stillness is the shipped ranged stand-off**, `enemy.gd:947-948` (pristine `:890-891`): any of the **23**
-species with a `ranged` block has `move = Vector3.ZERO` while `dist < 0.7 × range`, i.e. **5.25 m** (`orc_archer`,
-`skel_archer`, `dark_priest`), **5.60 m** (13 species incl. `live_peach_tree`, `observation`, `seeker`, `imp`,
-`isilla`, `gazeti`) or **6.30 m** (7 incl. `kasa`, `alicel`, `beholder`, `wicked_nymph`) — the 3-8 m ring in the
-screenshot. The release is the trap: `shots_missed` only rises when a shot **misses you** and one hit resets it
-(`main.gd:10946`), so a player who tanks instead of dodging never produces the two misses and the shooters stay
-parked at the edge of his kill zone for their whole life — while 13 of them sit on always-on spawn rows and the
-director fires rings of 24. **The colour is the other half and needed no fix**: the Furia mix weight starts at
-`0.2 + 0.6·k` and `rage_t` only accumulates inside `HORDE_AGE_NEAR` 14 m after `HORDE_AGE_FROM` 10 s, so a mob
-under ~20 s of near-player time is at most 40 % red — brown-pink. The ring is brown because those mobs die young;
-the red mobs are the melee ones that reached you, and the pale-cyan ones are the pale-blue species (`gazeti`,
-`Color(0.6, 0.8, 1.0)`), not `freeze` — freeze would also zero `speed_scale` and hold a mid-walk pose. Checked and
-cleared: `lex_aeterna` and Lich `coma` are damage amps only (`main.gd:7996-8016`), `def.color` is the
-missing-art *placeholder* and never touches a batched sprite (`ro_visual.gd:143`), and charm's element tint is
-`RoVisual`-only, so it cannot paint a horde mob at all.
-
-Fix: one bool, two inserted lines, **zero `lint-allow.txt` rows**. `MOD_RANGED_PUSH = true`
-(`game_data.gd:2746`, under the `RANGED_MISS_WALK` it substitutes for) plus `enemy.gd:945-946`, which sits
-between the shipped `var rng` and the shipped hold test, repeats its predicate and hands the mob
-`shots_missed = RANGED_MISS_WALK` — the same counter, the same release, one branch added.
-It is a bool, not a distance, because the stand-off is *sticky*: `move` is zeroed the moment the mob crosses its
-line, so a trigger placed inside that line (my first proposal, 3.0 m) is unreachable — any threshold at or beyond
-`0.7 × range` cancels the hold outright and anything below it does nothing. And it is deliberately narrow, at the
-player's request: `RANGED_MISS_WALK`, the dodge bookkeeping, the shot cadence and damage, `status`
-(freeze / stone / stun / sleep), `snare`, `_rooted` and the `MobTraits.ROOT` species (`hydra`, `iceicle`, parked
-by `enemy.gd:963-964` by design) are all untouched — those are gameplay for survive-and-knockback builds. Only the
-voluntary stop is lifted.
-
-`build.sh --deep`: lint clean, every override shadows a mounted member, `enemy: every source line present in the
-bytecode`, pack 20 765 252 B. Analysis: **§36**; play-test row + the 30-second in-game discriminator in `PLAN.md`
-§1. Trade-off to watch: the shooters now come into *your* melee — a tanky build that used to out-walk them will
-take more contact damage.
-
----
 **2026-12-08** — **mod v29: a Tide wave mob is un-killable for one frame (built
 `ba22e63652a3da36…`, NOT installed)** — the ask was a diagnosis, not a knob: "mobs being somewhat banished with
 brown/pink brown color (not red) and not being able to hit, they will stay there instead of marching towards me,

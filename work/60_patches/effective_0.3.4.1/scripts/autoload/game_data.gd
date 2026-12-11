@@ -2735,16 +2735,6 @@ const SEP_MAX_SHARE: = 1.2
 
 const RANGED_MISS_WALK: = 2
 
-# [MOD] mod-v30 ranged push-in (PATCH_SYSTEM §36). A mob with a `ranged` block stops dead at 0.7 x its own range
-# (enemy.gd:947 - 5.25 m for the 7.5-range species, 5.60 m for 8.0, 6.30 m for 9.0; 23 species) and walks the
-# rest of the way in only after RANGED_MISS_WALK dodged shots, and ONE hit wipes that counter (main.gd:10946).
-# So a player who takes the shots instead of dodging them keeps a permanent ring of shooters parked at the edge
-# of his kill zone - they never reach him and he has to walk the field to spend them. true = a shooter standing
-# on its hold line is handed the "dodged shots" it was waiting for and finishes the approach into melee.
-# false = the shipped stand-off, frame for frame. This knob touches nothing else: RANGED_MISS_WALK, the dodge
-# bookkeeping, `status` (freeze / stone / stun / sleep), snare and the ROOT mobs that never walk are all shipped.
-const MOD_RANGED_PUSH: = true
-
 const RAID_ENRAGE_DMG: = 1.2
 const ENDLESS_MIX_EVERY: = 1.1
 
@@ -12537,7 +12527,7 @@ const HORDE_AGE_OUTRUN: = 1.1
 
 # [MOD] mod-v29 Tide un-stick (PATCH_SYSTEM §35). A "¡Marea!"/Tide wave is spawned with an unbreakable
 # damage pool (horde_arcade.gd:575 `e.kyrie = 1e+30`) so the band cannot be shot down while it crosses, and the
-# ONE line that ever releases that pool is inside the march branch of Enemy.tick (enemy.gd:828-830). Two
+# ONE line that ever releases that pool is inside the march branch of Enemy.tick (enemy.gd:827-830). Two
 # early `return`s sit above that branch - `status != ""` (:805) and `_static` (:820) - so a wave mob that is
 # frozen / stunned / asleep / on a `static: true` species never reaches the release: it stands still (the
 # march branch is also its only movement) and every hit is eaten by kyrie (main.gd:8026) for the rest of the

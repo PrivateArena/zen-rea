@@ -1,4 +1,4 @@
-# PATCH_SYSTEM.md — index of findings (§1–§36)
+# PATCH_SYSTEM.md — index of findings (§1–§35)
 
 The reverse-engineering findings used to live in this one 135 KB file; since 2026-12-07 they are split by
 topic into `docs/*.md`. This file is only the router: a `§N` reference anywhere in the repo points at a
@@ -84,11 +84,6 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §35.4 | The fix — two consts, two insertions, zero rewritten lines | [docs/mod-designs-v29-tide-unstick.md#354-the-fix--two-consts-two-insertions-zero-rewritten-lines] |
 | §35.5 | Deliberately not touched | [docs/mod-designs-v29-tide-unstick.md#355-deliberately-not-touched] |
 | §35.6 | Verification | [docs/mod-designs-v29-tide-unstick.md#356-verification] |
-| §36 | mod v30 — a shooter stands on its hold line until you dodge (built `7aeed0798a9aae36…`, not installed) | [docs/mod-designs-v30-ranged-standoff.md#36-mod-v30--a-shooter-stands-on-its-hold-line-until-you-dodge-built-7aeed0798a9aae36-not-installed] |
-| §36.1 | The stand-off: `move = Vector3.ZERO` on the hold line | [docs/mod-designs-v30-ranged-standoff.md#361-the-stand-off-move--vector3zero-on-the-hold-line] |
-| §36.2 | The colour: brown is a *young* mob, red is an *old* one | [docs/mod-designs-v30-ranged-standoff.md#362-the-colour-brown-is-a-young-mob-red-is-an-old-one--nothing-to-do-with-the-ring] |
-| §36.3 | The knob — one bool, one inserted branch, zero rewritten lines | [docs/mod-designs-v30-ranged-standoff.md#363-the-knob--one-bool-one-inserted-branch-zero-rewritten-lines] |
-| §36.4 | Verification | [docs/mod-designs-v30-ranged-standoff.md#364-verification] |
 
 ## Where a new finding goes
 
@@ -110,8 +105,7 @@ the `§` row here.
   ("a patch is a full content drop") by §29.1; §10/§14/§19 prose by §22.5 where they differ.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
-  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v29 (§35) · v29→v30 (§36).
-  Play-test debt follows that chain.
+  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v29 (§35). Play-test debt follows that chain.
 - Cross-file `§` pointers that a reader will need: §17→§14.1, §18→§14.1, §21→§18, §25→§12 (x4), §26→§18
   and §26→§11, §23→§21/§22, §29.1→§27, §29.4→§27.3, §30.2/§30.4→§23, §31→§30, §31.3→§30, §32→§30,
   §34.2→§32 (the zero-rewritten-lines shape), §35.4→§32/§33/§34 (the same toggle shape, and the line-number

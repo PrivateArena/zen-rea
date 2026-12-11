@@ -938,12 +938,6 @@ func tick(delta: float, world: World) -> void :
 
 
 		var rng: Dictionary = _ranged
-		# [MOD] §36 the shipped stand-off below parks a shooter at 0.7 x its own range until it has missed
-		# RANGED_MISS_WALK shots, and ONE hit wipes that counter - so a player who tanks the shots instead of
-		# dodging them never gets the shooter close. Hand it the misses it is waiting for, right where the hold
-		# would bite: same counter, same release, nothing else about the shot (or about `status`) changes.
-		if GameData.MOD_RANGED_PUSH and not rng.is_empty() and dist < float(rng.range) * 0.7:
-			shots_missed = GameData.RANGED_MISS_WALK
 		if not rng.is_empty() and dist < float(rng.range) * 0.7 and shots_missed < GameData.RANGED_MISS_WALK:
 			move = Vector3.ZERO
 		if turn:
