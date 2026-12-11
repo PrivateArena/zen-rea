@@ -10,6 +10,11 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-11** — **mod v35: star potential — junk-line suppression replaces the stats boost (built + installed `5232ea94915e9069…`)** — the devs capped every stat-% source at `STAT_PCT_CAP = 0.60` (official patch 0.3.4; `stat_pct_soft`, read in player.gd's stat calc, game_data.gd:6886), so the old `MOD_POT_KEY_W {"stats": 12.0}` boost chased a line that no longer scales.
+`MOD_POT_JUNK = [def, heal, broken, stagger, hp, haste, mech]` at `MOD_POT_JUNK_W = 0.2` now pushes the seven dead kinds **down**: every useful kind 5.0 % → 6.9 % per line, the junk total 35 % → 9.7 % (3.6× rarer); junk still rolls (locks/transfers/collections untouched, nothing excluded).
+Probe swaps `stats_lines`/`stats_w` for `junk_lines`/`junk_w`; MOD_TAG token `stats_w=12` → `pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2`. Zero rewritten shipped lines, zero new lint-allow rows. Full write-up **§41**.
+
+---
 **2026-12-11** — **mod v34: the quiet stagger break — burst, stars, flash and hit-stop are off (built + installed `c1db2e3ea580e72f…`)** — player report: every boss/mini-boss break shows a light burst and ~0.5 s of lag, "pretty much every single time", CPU not the bottleneck, flashes bad for focus.
 The break FX package in `stagger.gd break_fx()` is pure presentation — ray flash + 2 ground rings + burst sprite at `MVP_FX_PRIORITY`, the looping 63-frame "stun" stars RoEffect (per-frame meshes baked on demand, trimmed after 60 s idle), a full-screen hud flash and a 0.12 s `time_scale=0.05` hit-stop — and its recurring allocations (star re-bakes after the idle trim, priority-13 flats re-created after each run's `clear_flats()`) sit exactly on the 7.5 s break cadence (`STUN 2.5 + LOCK 5.0`).
 `MOD_STAGGER_QUIET` gates one early return into a new `_quiet_break()` that keeps only the informational feedback: boss tint flash, `guard_block` + `stun` sounds, camera shake, ¡ATURDIDO! alert. Zero rewritten shipped lines, zero new lint-allow rows; A/B via `GameData.set_meta("stagger_fx_on", true)`; probe tag `stagger_quiet=1`.

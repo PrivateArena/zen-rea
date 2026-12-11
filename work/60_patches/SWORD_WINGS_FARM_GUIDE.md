@@ -190,9 +190,11 @@ at `equipment.gd:729-733`):
 * `MOD_*` hunks: none touch `roll_item`, `slots`, `ITEM_TIERS`, `_drop_chest`, the wings award, or the clock.
   (`MOD_TIME_SCALE_CAP = 3.0` in `enemy.gd:215` only rescales **enemy HP** — not `time`. `MOD_TOWER_FLOOR_CAP
   = 90` in `tower_run.gd:8` actually makes the deep floors survivable.)
-* **The 3× "+7 % to all stats" Legendary Potential lines ARE ours**: `MOD_POT_UP/MOD_POT_SAME/MOD_POT_PERFECT/
-  MOD_POT_KEY_W` in `core/potential.gd`. Shipped odds would make that item `(1/18)³ × 0.2³ ≈ 1.4e-6`;
-  with the mod ≈ 3.7 % of rolls.
+* **The high-tier Potential odds are ours**: `MOD_POT_UP/MOD_POT_SAME/MOD_POT_PERFECT` in `core/potential.gd`.
+  The old `MOD_POT_KEY_W` stats ×12 boost is **gone** (v35, §41): the devs capped every stat-% source at
+  60 % (`STAT_PCT_CAP`, patch 0.3.4), so stacked all-stats lines no longer scale, and v35 instead weighs
+  the seven dead kinds (`def/heal/broken/stagger/hp/haste/mech`) down to 0.2. Don't expect a stats-stack
+  wings from this farm any more; the drop/slot knobs above are unaffected.
 
 ---
 

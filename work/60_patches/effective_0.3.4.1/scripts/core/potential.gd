@@ -20,23 +20,34 @@ const LINES: = 3
 const MOD_POT_UP: = [0.3, 0.18]
 const MOD_POT_SAME: = 0.85
 const MOD_POT_PERFECT: = 0.8
-# [MOD] Weighted line choice. The shipped pick is uniform over the 18 kinds in POTENTIAL_LINES, so the
-# perfect legendary "stats" line (+7% a todos los atributos; semi is +5%, value() takes vals[3] when the
-# line is top tier AND perfect) is 1/18 per line - three of them on one item is (1/18)^3 = 1/5832 rolls,
-# which is why a full +7 set is effectively unreachable. Weighting stats at 12 makes it 12/29 = 41% of
-# the 18 kinds, and with MOD_POT_PERFECT 0.8 a line lands as the +7% kind 33% of the time (shipped:
-# 1/18 x 0.2 = 1.1%). Every other kind keeps weight 1.0, so dmg / proc / boss hunting stays at shipped odds.
-const MOD_POT_KEY_W: = {"stats": 12.0}
+# [MOD] Weighted line choice - junk suppression (v35; replaces the old stats x12 boost, which died with
+# the dev's STAT_PCT_CAP = 0.60 nerf: player.gd's stat calc sums per-stat pct + all_pct and runs it
+# through GameData.stat_pct_soft(), so stacking all-stats lines past the cap adds nothing). The shipped
+# pick is uniform over the 20 kinds in POTENTIAL_LINES. Instead of pushing one kind up, v35 pushes the
+# dead kinds DOWN (player verdict 2026-12-11): def (defence is near-worthless), heal (no healing build),
+# broken + stagger (the Aguante stun loop - fill the boss poise, then hit the stunned boss - is too slow
+# to spend a line on), hp (%HP is dwarfed by gear), haste (cooldowns are hard-capped, a 4 s skill never
+# reaches 0.5 s) and mech (mechanic damage reduction is a niche comfort). Each junk kind weighs
+# MOD_POT_JUNK_W = 0.2: total = 13 + 7*0.2 = 14.4, so every useful kind is 6.9% of a line (shipped
+# 5.0%) and the seven junk kinds together are 9.7% (shipped 35%). Junk still rolls - locks, transfers
+# and collections keep working - just ~3.6x rarer. Retune by editing MOD_POT_JUNK / MOD_POT_JUNK_W,
+# never _pot_key.
+const MOD_POT_JUNK: = ["def", "heal", "broken", "stagger", "hp", "haste", "mech"]
+const MOD_POT_JUNK_W: = 0.2
 static var mod_pot_rolls: = 0
+
+
+static func _pot_w(k: String) -> float:
+	return MOD_POT_JUNK_W if MOD_POT_JUNK.has(k) else 1.0
 
 
 static func _pot_key(keys: Array) -> String:
 	var total: = 0.0
 	for k in keys:
-		total += float(MOD_POT_KEY_W.get(str(k), 1.0))
+		total += _pot_w(str(k))
 	var r: = randf() * total
 	for k in keys:
-		r -= float(MOD_POT_KEY_W.get(str(k), 1.0))
+		r -= _pot_w(str(k))
 		if r <= 0.0:
 			return str(k)
 	return str(keys[0])
@@ -196,25 +207,21 @@ static func roll(it: Dictionary, locked: Array) -> bool:
 			if bool(out[i].get("p", false)):
 				Save.bump("pot_perfect")
 	# [MOD] measured outcome -> user://mod_probe_potential.txt (every 8th roll): rolls spent, the tier the
-	# item is on now, and how many of the three lines came out Legendary / perfect.
+	# item is on now, how many of the three lines came out Legendary / perfect, and how many were junk kinds.
 	mod_pot_rolls += 1
 	if mod_pot_rolls % 8 == 1:
 		var leg: = 0
 		var perf: = 0
-		var stats: = 0
-		var perfect_stats: = 0
+		var junk: = 0
 		for l in out:
 			if int((l as Dictionary).get("t", 0)) >= GameData.POTENTIAL_TIERS.size():
 				leg += 1
 				if bool((l as Dictionary).get("p", false)):
 					perf += 1
-			if str((l as Dictionary).get("k", "")) == "stats":
-				stats += 1
-				if int((l as Dictionary).get("t", 0)) >= GameData.POTENTIAL_TIERS.size() and bool((l as Dictionary).get("p", false)):
-					perfect_stats += 1
-		var s: = "rolls=%d  tier=%d  legendary_lines=%d/3  perfect=%d  stats_lines=%d/3  perfect_stats=%d  (up=%s same=%.2f perfect_p=%.2f stats_w=%.1f)" % [
-			mod_pot_rolls, t, leg, perf, stats, perfect_stats, str(MOD_POT_UP), MOD_POT_SAME, MOD_POT_PERFECT,
-			float(MOD_POT_KEY_W.get("stats", 1.0))]
+			if MOD_POT_JUNK.has(str((l as Dictionary).get("k", ""))):
+				junk += 1
+		var s: = "rolls=%d  tier=%d  legendary_lines=%d/3  perfect=%d  junk_lines=%d/3  (up=%s same=%.2f perfect_p=%.2f junk_w=%.2f)" % [
+			mod_pot_rolls, t, leg, perf, junk, str(MOD_POT_UP), MOD_POT_SAME, MOD_POT_PERFECT, MOD_POT_JUNK_W]
 		print("MODPROBE potential: ", s)
 		var f: = FileAccess.open("user://mod_probe_potential.txt", FileAccess.WRITE)
 		if f != null:
