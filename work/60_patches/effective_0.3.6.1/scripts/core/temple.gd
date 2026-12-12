@@ -393,7 +393,11 @@ static func altar_every(t: = -1) -> Array:
 
 
 static func weight(id: String, pr: Dictionary, t: int, fit: = {}, recent: Array = []) -> float:
-	var w: = float(GameData.ALTARS[id].get("w", 1.0)) * float(fit.get(id, 1.0))
+	# [MOD] MOD_ALTAR_W: our override map replaces the shipped "w" as the BASE of every altar weight, so
+	# the knob rides the Temple draw instead of the deleted inline roll in Altars.spawn(). Everything the
+	# dev added on top stays: x fit (0.45-1.9 by build), x the 0.3.6.1 mark-based repeat K (PREFER/FAVOR/
+	# plain ALTAR_REPEAT_K), x ALTAR_LAST_K, x the kind bonus (kind_w) - the mark line below is the dev's.
+	var w: = float(GameData.MOD_ALTAR_W.get(id, GameData.ALTARS[id].get("w", 1.0))) * float(fit.get(id, 1.0))
 	var mark: = str(pr.get(id, ""))
 
 

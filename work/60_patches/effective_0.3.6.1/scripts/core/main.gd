@@ -305,6 +305,17 @@ func drop_rate(h: Player) -> float:
 
 
 
+# [MOD] Star Crumb drop multiplier. One knob at every crumb ROLL site, so it scales all sources
+# uniformly: MVPs (3.5%), Hel tower, the hell ladder (7.5e-5 + 4e-5 per hell level past 10 + 1.5e-5 per
+# oath point => 0.0275% per kill at Hell 15 without oaths), and - new in 0.2.7 - the Golden Poring roll
+# (GameData.GOLD_PORING_CRUMB 5%, main.gd:11995). Both sites are in World._kill and still multiplied by
+# `drop` (the drop-find bonus); the hell one is now `_hits(p, fused)` so a fused crowd rolls once per
+# packed monster, which the multiplier rides the same way. Still 0 below Hell 10 / in festival mode,
+# which is how the game gates the farm. NOT applied to the world-boss chest tables (a fixed
+# `star_crumb` amount per chest grade, GameData.wb_chest_items() game_data.gd:378-386) - reward, not roll.
+const MOD_CRUMB_MULT: = 1.25
+
+
 func star_crumb_chance(e: Enemy) -> float:
 	if e.def.get("mvp", false):
 		return GameData.STAR_CRUMB_MVP
@@ -2041,6 +2052,12 @@ func start_run(class_id: String, choose_start: = false) -> void :
 	card_memory.clear()
 	perf.reset()
 	run_cards.clear()
+	run_mvp_cards = 0
+	_card_events = 0
+	_card_copies = 0
+	_card_stacked = 0
+	_card_us = 0
+	_card_us_worst = 0
 	run_stored.clear()
 	run_ymir = 0
 	run_mvps = 0
@@ -5420,20 +5437,119 @@ func _net_test_host(args: Array) -> bool:
 var run_cards: Array = []
 
 
+# [MOD] mod-v25: the MVP half of run_cards, counted as it grows. The pre-v25 probe re-scanned the whole list
+# on every pickup; the play-test that reported the lag had 40 372 rows, i.e. a scan whose average length was
+# 20 k for 40 k pickups. Reset with run_cards in start_run().
+var run_mvp_cards: = 0
+
+
+# [MOD] mod-v25 card-lag counters, reported by _probe_cards and reset with run_cards in start_run(). One
+# horde run collects tens of thousands of COPIES in far fewer pickup EVENTS, and the pre-v25 path paid a
+# Save.flush() (a 1 MB encrypted profile write) + a Player.recompute() per COPY - so `copies - events` is
+# literally the work this build does not do. `stacked` counts drops that joined a lying pile instead of a
+# Sprite3D + beam + ground glow + two tweens, `collect_*` is the real time spent inside the collect.
+var _card_events: = 0
+var _card_copies: = 0
+var _card_stacked: = 0
+var _card_us: = 0
+var _card_us_worst: = 0
+
+
+# [MOD] mod-v25: last write of user://mod_probe_cards.txt (throttled to GameData.MOD_PROBE_MS in a batched
+# pickup - see _probe_cards). Not run state: it survives a run on purpose, the file is a measurement tap.
+var _mod_probe_at: = -1000000
+
+
 var run_stored: Array = []
 
 
+# [MOD] mod-v25 (PATCH_SYSTEM §30): `_take_card` used to carry the whole body, and World._collect called
+# it once per copy of the pile. A merged horde pile is PICKUP_CAP.card = 12 copies and the 0.5 s merge pass
+# collapses a card rain into far more than that, so ONE frame paid: n x Player.recompute() (the full stat /
+# set / card / effect rebuild), n x Save.flush() (JSON.stringify of the whole profile + an AES write + two
+# renames), n x probe rewrite + n x scan of run_cards, n emote nodes and n popups. Same end state, once.
 func _take_card(card_id: String, at: Vector3) -> void :
+	_take_cards(card_id, 1, at)
+
+
+# [MOD] One pickup event = one of everything expensive (PATCH_SYSTEM §30). The `card_batch_off` meta puts the
+# pre-v25 per-copy path back; both paths feed the same `cardlag:` counters in user://mod_probe_cards.txt, so a
+# normal play-test is the measurement (a `--` user arg would unmount this pack - game_data.gd:13355).
+func _take_cards(card_id: String, n: int, at: Vector3) -> void :
 	if training:
 		return
+	if n <= 0:
+		return
+	var mod_t0: = Time.get_ticks_usec()
+	_card_events += 1
+	_card_copies += n
+	if GameData.MOD_CARD_BATCH and not GameData.has_meta("card_batch_off"):
+		_take_cards_batch(card_id, n, at)
+	else:
+		for i in n:
+			_take_card_one(card_id, at)
+	var mod_us: = Time.get_ticks_usec() - mod_t0
+	_card_us += mod_us
+	_card_us_worst = maxi(_card_us_worst, mod_us)
+
+
+# [MOD] the pre-v25 body, one copy at a time: a Save.flush() and a player recompute per copy, and the probe
+# write too. Reachable only through the `card_batch_off` meta (the A/B side of the tap).
+func _take_card_one(card_id: String, at: Vector3) -> void :
 	if loot_popups():
 		emote(player, "idea")
 	var slot: = player.add_card(card_id)
 	var is_new: = Save.add_card(card_id)
 	run_cards.append({"id": card_id, "new": is_new})
+	if GameData.is_mvp_card(card_id):
+		run_mvp_cards += 1
+	_probe_cards(card_id, is_new)
+	_card_taken(card_id, is_new, slot, 1)
 
 
+# [MOD] n copies: one recompute (Player.add_cards), one debounced save write (Save.add_cards), one probe,
+# one popup. run_cards still carries one row per copy - the run summary and the probe count those rows.
+func _take_cards_batch(card_id: String, n: int, at: Vector3) -> void :
+	if loot_popups():
+		emote(player, "idea")
+	var slot: = player.add_cards(card_id, n)
+	var is_new: = Save.add_cards(card_id, n)
+	for i in n:
+		run_cards.append({"id": card_id, "new": is_new and i == 0})
+	if GameData.is_mvp_card(card_id):
+		run_mvp_cards += n
+	_probe_cards(card_id, is_new)
+	_card_taken(card_id, is_new, slot, n)
 
+
+# [MOD] measured MVP-card income -> user://mod_probe_cards.txt, the tap §23 measures MOD_MVP_CARD_MULT with.
+# `run_cards` is the per-run pickup list (one row per COPY, so a merged pile contributes its whole value),
+# i.e. exactly what the player collected. v25: the MVP count is a counter, not a re-scan of that list (the
+# probe file from the play-test that reported the lag had 40 372 rows, so the scan was 8x10^8 dict reads per
+# run), the write is throttled to MOD_PROBE_MS, and the three sizes are printed because a per-copy cost only
+# matters when n is large - this line says whether it is.
+func _probe_cards(card_id: String, is_new: bool) -> void :
+	var mod_now: = Time.get_ticks_msec()
+	if not is_new and mod_now - _mod_probe_at < GameData.MOD_PROBE_MS:
+		return
+	_mod_probe_at = mod_now
+	var mod_f: = FileAccess.open("user://mod_probe_cards.txt", FileAccess.WRITE)
+	if mod_f != null:
+		mod_f.store_line("mod-v26 mvp_card_mult=%.2f  chance per MVP kill=%.3f (shipped %.3f)  probe_throttle_ms=%d" % [GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE * GameData.MOD_MVP_CARD_MULT, GameData.MVP_CARD_CHANCE, GameData.MOD_PROBE_MS])
+		mod_f.store_line("run: hell=%d  danger=%d  time=%d s  mvps_killed=%d  level=%d" % [GameData.hell_level(danger), danger, int(time), run_mvps, player.level])
+		mod_f.store_line("cards this run: mvp=%d  other=%d  total=%d" % [run_mvp_cards, maxi(0, run_cards.size() - run_mvp_cards), run_cards.size()])
+		mod_f.store_line("growth: player.cards=%d  equipment.card_bag=%d  horde_won=%d ids" % [player.cards.size(), player.equipment.card_bag.size(), horde_won.size()])
+		mod_f.store_line("cardlag: events=%d  copies=%d  flushes_not_done=%d  drops_stacked=%d  collect=%d ms  collect_worst=%.2f ms" % [_card_events, _card_copies, _card_copies - _card_events, _card_stacked, _card_us / 1000, float(_card_us_worst) / 1000.0])
+		# [MOD] mod-v26: the marker FX alive right now, next to the live fps - the cheap way to see whether the
+		# glows track the frame time (cap 8 = MOD_DROP_GLOW_MAX; beams are capped by the shipped DROP_BEAMS_MAX).
+		mod_f.store_line("markers: glows=%d/%d  beams=%d  draw_calls=%d  fps=%d  pickups=%d  enemies=%d" % [_drop_glows.filter( func(g): return is_instance_valid(g)).size(), GameData.MOD_DROP_GLOW_MAX, _drop_beams.filter( func(b): return is_instance_valid(b)).size(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), roundi(Engine.get_frames_per_second()), pickups.size(), enemies.size()])
+		mod_f.store_line("last: %s  mvp=%s  new=%s" % [card_id, str(GameData.is_mvp_card(card_id)), str(is_new)])
+		mod_f.close()
+
+
+# [MOD] the player-visible half of a card pickup - the shipped block, same text. Only the floating label
+# takes n, so a pile says "Carta: X  x12" instead of stacking twelve labels on one frame.
+func _card_taken(card_id: String, is_new: bool, slot: String, n: int) -> void :
 	if is_new and not menus.auto_pick:
 		_card_window(card_id, true, false)
 	elif is_new:
@@ -5441,23 +5557,34 @@ func _take_card(card_id: String, at: Vector3) -> void :
 			tr("Nueva") if slot != "" else tr("Sin ranura: guardada en la bolsa de cartas") if MouseWalk.touch()\
 			else tr("Sin ranura: guardada en la bolsa de cartas (Q)"))
 	else:
+		card_label(player.position + Vector3(0, 2.2, 0), card_id, n)
 
 
 
-		card_label(player.position + Vector3(0, 2.2, 0), card_id)
-
-
-
-func give_card(h: Player, card_id: String) -> void :
+func give_card(h: Player, card_id: String, n: = 1) -> void :
+	if n > 1:
+		give_cards(h, card_id, n)
+		return
 	h.add_card(card_id)
 	card_label(h.position + Vector3(0, 2.2, 0), card_id)
 	net.send_got(h, "card", card_id)
 
 
+# [MOD] the party's share of a merged pile: one recompute and one label instead of one per copy. The net
+# message is deliberately still ONE PER COPY: `net_sync._on_got("card")` (net_sync.gd:2630) is not cosmetic -
+# it calls World._take_card, so a peer would take n-1 fewer copies than the hero it is watching. Keeping the
+# shipped wire also means a client on the official layer still matches the host exactly.
+func give_cards(h: Player, card_id: String, n: int) -> void :
+	h.add_cards(card_id, n)
+	card_label(h.position + Vector3(0, 2.2, 0), card_id, n)
+	for i in n:
+		net.send_got(h, "card", card_id)
 
 
 
-func card_label(at: Vector3, card_id: String) -> void :
+
+
+func card_label(at: Vector3, card_id: String, n: = 1) -> void :
 	if not GameData.CARDS.has(card_id):
 		return
 	if net.recording():
@@ -5465,7 +5592,8 @@ func card_label(at: Vector3, card_id: String) -> void :
 	if not loot_popups():
 		return
 	_quiet_number = true
-	number(at, tr("Carta: %s") % tr(GameData.CARDS[card_id].name), Color(1, 0.9, 0.4), true)
+	var label: = tr("Carta: %s") % tr(GameData.CARDS[card_id].name)
+	number(at, label if n <= 1 else "%s  x%d" % [label, n], Color(1, 0.9, 0.4), true)
 	_quiet_number = false
 
 
@@ -15804,7 +15932,7 @@ func _kill(e: Enemy) -> void :
 		titles.mvp_feats(self)
 
 
-	var crumbs: = 0 if e.summoned or training else _hits(star_crumb_chance(e) * drop, fused)
+	var crumbs: = 0 if e.summoned or training else _hits(star_crumb_chance(e) * drop * MOD_CRUMB_MULT, fused)
 	if crumbs > 0:
 		for i in crumbs:
 			gain_material("star_crumb")
@@ -15824,7 +15952,7 @@ func _kill(e: Enemy) -> void :
 
 
 		_drop_ore(e.position, _mat_count(GameData.GOLD_PORING_ORES, mats))
-		if not training and randf() < GameData.GOLD_PORING_CRUMB * drop:
+		if not training and randf() < GameData.GOLD_PORING_CRUMB * drop * MOD_CRUMB_MULT:
 			gain_material("star_crumb")
 			number(e.position + Vector3(0, 2.6, 0), tr("¡Star Crumb!"), GameData.POTENTIAL_TIERS[2].color, true)
 		if not training and randf() < GameData.GOLD_PORING_COIN * drop:
@@ -15884,6 +16012,13 @@ func _kill(e: Enemy) -> void :
 	if (endless or GameData.hell_level(danger) >= 1) and not _is_stage_mob(e.id) and not _is_route_mvp(e) and not fight_own and not morroc.is_boss(e):
 		var pool: = _stage_cards(e.is_boss)
 		card = "" if pool.is_empty() else str(pool.pick_random())
+
+
+	# [MOD] MOD_MVP_CARD_MULT: MVP cards only. Gated on the FINAL card id - if the hell pool swap above
+	# took this kill's card away it is a stage card now and must stay at the shipped odds. Boosts the
+	# first roll and every fused re-roll (both read card_chance).
+	if GameData.is_mvp_card(card):
+		card_chance *= GameData.MOD_MVP_CARD_MULT
 
 
 	if not boss_card:
@@ -16063,6 +16198,10 @@ func _found_unique(id: String) -> Dictionary:
 
 
 func _wings_due(h: Player) -> bool:
+	# [MOD] the shipped grant is once per class FOREVER; with sellable wings a class that no longer owns a
+	# pair must be able to win one back from the next Naght Sieger
+	if GameData.MOD_WINGS_REAWARD and h == player and not Save.wings_owned_by(h.class_id):
+		return true
 	return not (Save.tower_wings() if h == player else h.profile.get("tower_wings", []) as Array).has(h.class_id)
 
 
@@ -17650,6 +17789,12 @@ func _pop(p: Dictionary, from: Vector3, to: Vector3, height: float) -> void :
 
 
 var _drop_beams: Array = []
+
+
+# [MOD] mod-v26: live drop glows, pruned exactly like _drop_beams (a glow is a child of the item sprite,
+# so it dies with the pickup). Counted into user://mod_probe_cards.txt by _probe_cards.
+var _drop_glows: Array = []
+
 func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float) -> void :
 
 
@@ -17657,7 +17802,14 @@ func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float
 
 	if beam_height > 0.0 and _drop_beams.size() < GameData.DROP_BEAMS_MAX and own_fx_alpha > 0.01:
 		_drop_beams.append(Vfx.beam(s, Vector3(0, ground_y, 0), color, beam_height))
+
+	# [MOD] mod-v26: the glow is the expensive half of a drop marker - one Sprite3D plus one endless Tween
+	# per dropped item, uncapped. A cap is all this needs; the shipped lines below stay exactly as they are.
+	_drop_glows = _drop_glows.filter( func(g): return is_instance_valid(g))
+	if not GameData.MOD_DROP_GLOW or _drop_glows.size() >= GameData.MOD_DROP_GLOW_MAX:
+		return
 	var glow: = Vfx.ground_glow(s, Vector3(0, ground_y, 0), 0.9 + beam_height * 0.12, Color(color, 0.55))
+	_drop_glows.append(glow)
 	var tw: = glow.create_tween().set_loops()
 	tw.tween_property(glow, "modulate:a", 0.2, 0.7).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(glow, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
@@ -17999,17 +18151,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
 		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
 	if e.def.get("elite", false):
 		if randf() < GameData.POWER_ELITE_CHANCE:
-			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.POWER_DROPS.keys().pick_random())
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
 	else:
+		# [MOD] The shipped form rolled the four POWER_DROPS chances independently and took the first hit.
+		# One roll over the merged probability is the same event (see GameData.mod_power_chance), and the id
+		# now comes from MOD_POWER_W instead of from the per-id "chance" weights.
+		# 0.3.4 deleted the `* drop` term from this roll (drop_rate() no longer lifts non-elite power drops)
+		# - the knob follows the developer, so MOD_POWER_W is now the only weight that matters here.
+		if randf() < any.call(GameData.mod_power_chance() * special_mult):
+			_drop_power(e.position + Vector3(0.6, 0, -0.4), GameData.mod_power_pick())
 
 
-		for id in GameData.POWER_DROPS:
-			if randf() < any.call(float(GameData.POWER_DROPS[id].chance) * special_mult):
-				_drop_power(e.position + Vector3(0.6, 0, -0.4), id)
-				break
+# [MOD] measured power-drop mix -> user://mod_probe_power.txt. Counts what actually SPAWNED (a drop you walk
+# away from is still counted), every 16th power drop, so the play-test reads the real percentages off the
+# single choke point all three spawn sites share.
+static var mod_power_n: = {}
+static var mod_power_total: = 0
 
 
 func _drop_power(at: Vector3, id: String) -> void :
+	if GameData.POWER_DROPS.has(id):
+		mod_power_total += 1
+		mod_power_n[id] = int(mod_power_n.get(id, 0)) + 1
+		if mod_power_total % 16 == 1:
+			var s: = "power_drops=%d  want=%s  " % [mod_power_total, str(GameData.MOD_POWER_W)]
+			for k in GameData.POWER_DROPS.keys():
+				var n: = int(mod_power_n.get(str(k), 0))
+				s += "%s=%d(%.1f%%)  " % [str(k), n, 100.0 * float(n) / maxf(1.0, float(mod_power_total))]
+			print("MODPROBE power: ", s)
+			var f: = FileAccess.open("user://mod_probe_power.txt", FileAccess.WRITE)
+			if f != null:
+				f.store_string(s + "\nat=" + Time.get_datetime_string_from_system() + "\n")
+				f.close()
 	_drop_item(at, "power", id, "item_" + id)
 
 
@@ -18275,7 +18448,7 @@ func _break_prop(e: Enemy) -> void :
 	if randf() < float(loot.potion):
 		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
 	if randf() < float(loot.power):
-		_drop_power(map.random_point_around(e.position, 0.8), GameData.POWER_DROPS.keys().pick_random())
+		_drop_power(map.random_point_around(e.position, 0.8), GameData.mod_power_pick())
 	elif randf() < float(loot.branch):
 		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
 
@@ -18972,7 +19145,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
 	damage_by = null
 
 
+# [MOD] mod-v25: one Sprite3D + beam + ground glow + two tweens per dropped card is what a card rain costs
+# on the frame the mob dies, and the 0.5 s merge pass collapses that pile back to PICKUP_CAP.card nodes
+# anyway. So join a lying card of the same id inside the cell the merge pass itself uses
+# (PICKUP_MERGE_CELL) and pay nothing for it. Copies that are already being pulled in are left alone: the
+# collect has read their value already and a late copy must not be swallowed by it.
+# [MOD] mod-v25: a card that lands next to an already lying card of the SAME id joins that pile instead of
+# spawning a Sprite3D + beam + ground glow + two tweens (and a second node for the merge pass to delete).
+# Only allowed once the pile is BIGGER THAN THE MERGE PASS WOULD TOLERATE - `_merge_pickups` early-outs at
+# `lying.size() <= PICKUP_CAP.card` (main.gd:18905), and below that cap every copy still sits where it fell.
+# Stacking before that would move a copy up to 2.5 m away from where it dropped, i.e. a pile can end up out
+# of a moving player's 0.6 reach (`_update_pickups`) where two sprites 1 m apart would both have been picked
+# up. Filter and distance therefore mirror the merge pass exactly: kind/id match, not `pull`ing, not `hop_t`,
+# within one PICKUP_MERGE_CELL. Nothing is ever lost: `value` is read at collect time, long after a drop.
+func _card_stack_into(at: Vector3, id: String) -> bool:
+	var best: Dictionary = {}
+	var bd: = GameData.PICKUP_MERGE_CELL
+	var lying: = 0
+	for p in pickups:
+		if p.kind != "card" or p.pull or not p.has("id") or p.has("hop_t"):
+			continue
+		lying += 1
+		if str(p.id) != id:
+			continue
+		var node: Node3D = p.node
+		if not is_instance_valid(node):
+			continue
+		var d: = Vector2(node.position.x - at.x, node.position.z - at.z).length()
+		if d < bd:
+			bd = d
+			best = p
+	if best.is_empty() or lying <= int(GameData.PICKUP_CAP.card):
+		return false
+	best.value = int(best.value) + 1
+	_card_stacked += 1
+	return true
+
+
 func _drop_item(at: Vector3, kind: String, id: String, sprite_key: = "") -> void :
+	# [MOD] mod-v25: a card that lands on a lying card of the same id just makes that pile bigger - but only
+	# once the merge pass would have collapsed the pile anyway, see _card_stack_into.
+	if kind == "card" and GameData.MOD_CARD_STACK and not GameData.has_meta("card_stack_off") and _card_stack_into(at, id):
+		return
 	var key: = sprite_key if sprite_key != "" else ("item_card" if kind == "card" else "item_potion")
 	var spr: = RoAssets.sprite([key])
 	var s: = Sprite3D.new()
@@ -19492,11 +19706,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
 		"card":
 
 
-			for i in maxi(1, int(p.get("value", 1))):
-				_take_card(str(p.id), (p.node as Node3D).position)
+			var pile: = maxi(1, int(p.get("value", 1)))
+			_take_cards(str(p.id), pile, (p.node as Node3D).position)
+			if heroes.size() > 1:
 				for h in heroes:
 					if h != player:
-						give_card(h, str(p.id))
+						give_card(h, str(p.id), pile)
 
 
 

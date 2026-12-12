@@ -4,12 +4,11 @@ The ordered todo list. Completed steps do not belong here — they go to `CHANGE
 taught something, to the right `work/60_patches/docs/*.md` file as a new § (+ a row in `PATCH_SYSTEM.md`).
 Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v33 on 0.3.4.1 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v37 on 0.3.6.1 *(human — `./play.sh`, no args after `--`)*
 
-**v33 (`83fae819950bb7a5…`) IS installed** — the 7-10 tile altar ring (§39), on top of the ×4 base legendary / ×4 Unique rate (§38) and the release-1987 drop-rate + Morroc retune.
-Since that build the tree lost three knobs by revert: v29 Tide shield + v30 ranged push-in (§35/§36 — the verdict on the installed pack: the "enemy unable to kill" report survived both) and v31 branch cadence (§37, never installed), so the installed pack still carries §35/§36 but the tree does not.
-The lean rebuild (`f226fa25d8d0ff4b…`, built 2026-12-11, NOT installed) is what the next `./build.sh --deep --install` ships.
-v25 (`9b1ae93a706f5b57…`) **was play-tested** ("10× better"); v26 = v25 + the drop-glow cap (§32), v27 = v26 + the death-cosmetic vanish (§33), v28 = v27 + the fixed four-card Kafra offer (§34), v32 = v28 + the retune + the legendary/unique rate (§38) and v33 = v32 + the altar ring (§39) — v32/v33 still owe a verdict on the rows below.
+**v37 (`051416d933c107ff…`) IS installed** — mod v36 (the crowd-capped altar filter, §42) re-applied on official 0.3.6.1; the port itself changed no knob. The dev's patch rewrote Enemy onto a native-backed mob store and cut tower/boss scaling (`BUILD_CUT_HP 0.1` / `BUILD_CUT_DMG 0.5`), and `BUILD_CUT_AT 30` makes the game **discard tower/horde run saves written by older builds** — a fresh tower/horde run after this patch is the dev's reset, not the mod's. `HORDE_CAP` dropped 100→90 (coop 120→110); the §42 filter reads it live, so the filter threshold follows automatically.
+The table's `game_data.gd`/`player.gd` line numbers are from the 0.3.4.1 era — the knob names are unchanged, grep for them.
+v25 (`9b1ae93a706f5b57…`) **was play-tested** ("10× better"); v26 = v25 + the drop-glow cap (§32), v27 = v26 + the death-cosmetic vanish (§33), v28 = v27 + the fixed four-card Kafra offer (§34), v32 = v28 + the retune + the legendary/unique rate (§38), v33 = v32 + the altar ring (§39), v34 = the quiet stagger break (§40, also the lean revert of §35–§37), v35 = the star-potential junk suppression (§41), v36 = the crowd-capped altar filter (§42) — v32–v36 still owe a verdict on the rows below.
 If an altar is still "far", read `mod_probe_altar.txt` (§39.3) before touching the const.
 Since 2026-12-08 the save lives in `<repo>/saves/…` (HDD) and `play.sh` archives it before every launch
 (§31) — the first launch is therefore also the first backup; check `saves/backup/` once. v24 = v23 re-applied onto that
@@ -24,7 +23,7 @@ edit (it now reads the layer named by `state.json`, not a hardcoded one).
 | Check | Expected | Retune at |
 | --- | --- | --- |
 | **first backup exists** | after the next launch, `saves/backup/<stamp>-pre.tar` (~18 MB) and, on a clean exit, `-post.tar`; `./work/60_patches/savedir.sh status` lists them (§31) | `--no-backup`, `--backups=N`, `--backup-dir=DIR` |
-| **mount first** | `./play.sh --status` says `MODIFIED` for `patch_0.3.4.1.pck` once installed; a probe file missing = the mod is not mounted | `./play.sh --layer game_data.gdc` |
+| **mount first** | `./play.sh --status` says `MODIFIED` for `patch_0.3.6.1.pck` once installed; a probe file missing = the mod is not mounted | `./play.sh --layer game_data.gdc` |
 | **power-drop mix** (§26, §29.2) | `user://mod_probe_power.txt` ≈ 49 % Bubble Gum / 49 % Berserk Potion / 1 % Frozen Rose / 1 % Token of Siegfried. **v23 difference:** the dev deleted the `* drop` term from the non-elite roll, so with `MOD_POWER_RATE 1.0` the cadence is now *independent of drop rate* (~1 per 606 kills at 0 drop rate, and the same for drop-rate builds — v22 gave them more) | mix `MOD_POWER_W` (`game_data.gd:13820`), cadence `MOD_POWER_RATE` (`:13826`) |
 | **level-up rarity ramp** (§25, hand-tuned to `[0.01, 20, 47.495, 32.495]`) | `mod_probe_choices.txt` must read `weights=[0.01, 20.0, 47.495, 32.495] luk=…` at the luck ceiling: Común 0.01 %, Rara 20 %, Épica 47.5 %, **Legendaria 32.5 % ≈ 1 offer in 3.1**; Común/Rara still near-shipped at low luck | `MOD_CHOICE_W_MAX` (`player.gd:28`), ramp length `MOD_CHOICE_LUK_MAX` (`:27`, 42 eff_stat = real LUK 74) |
 | side effect of the ramp | every Legendaria also gives `all_stats: 1` (`player.gd`), so expect **~240 all-stat points per run** (v18: ~50) — the dominant power effect | split Épica/Legendaria in the last two rows above |

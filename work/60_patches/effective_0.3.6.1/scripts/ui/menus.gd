@@ -23575,7 +23575,7 @@ func show_valkyrie_wings() -> void :
 			left.add_child(won_l)
 
 
-		var bound_l: = UiKit.label(tr("Solo esa clase las lleva, y se purifican con las plumas de su propio Rebirth (+1 por Rebirth, hasta Rebirth X)."), 11, Color(0.42, 0.3, 0.7))
+		var bound_l: = UiKit.label(tr("Cualquier clase puede llevarlas: al cambiar de alas, las plumas de su Rebirth se van con ellas.") if GameData.MOD_WINGS_FREE else tr("Solo esa clase las lleva, y se purifican con las plumas de su propio Rebirth (+1 por Rebirth, hasta Rebirth X)."), 11, Color(0.42, 0.3, 0.7))
 		bound_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bound_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bound_l.custom_minimum_size.x = 250
@@ -23685,6 +23685,9 @@ func show_valkyrie_wings() -> void :
 	var purify: = func(n: int):
 		var done: = 0
 		for i in n:
+			# [MOD] an unclaimed pair has no feather pool: purifying it as this class claims it for this class
+			if Save.wings_pool(Save.storage_item(uid_now)) == "":
+				Save.wings_give(class_id, uid_now)
 			if Save.refine_wings(uid_now):
 				done += 1
 		if done == 0:
@@ -29585,6 +29588,16 @@ func _keep_cost(it: Dictionary) -> int:
 
 
 
+# [MOD] a pair that another class already wears - «Auto» must not rip it off that class
+static func _wings_worn_by_other(class_id: String, uid: String) -> bool:
+	if uid == "":
+		return false
+	for cid in Save.loadouts():
+		if cid != class_id and str((Save.loadouts()[cid] as Dictionary).get("wings", "")) == uid:
+			return true
+	return false
+
+
 static func _class_can_use(class_id: String, it: Dictionary) -> bool:
 	var d: = Equipment.item_def(it)
 
@@ -29617,6 +29630,7 @@ func _loadout_auto_plan(class_id: String, take_others: bool, no_shield: = false)
 	var cur_weapon: = str(Save.loadout(class_id).get("weapon", ""))
 	var pool: = Save.storage().filter( func(it): return not (it as Dictionary).is_empty() and _class_can_use(class_id, it)\
 	and not (no_shield and Equipment.item_type(it) == "shield")\
+	and not (Equipment.item_def(it).get("wings", false) and _wings_worn_by_other(class_id, str(it.get("uid", ""))))\
 	and not (class_id == "thief" and GameData.weapon_kind(str(it.get("id", ""))) == "bow" and str(it.uid) != cur_weapon))
 	pool.sort_custom( func(a, b): return Equipment.score(a) > Equipment.score(b))
 	var lo: = {}
@@ -30646,7 +30660,7 @@ func _store_twins(it: Dictionary) -> Array:
 			used[str(los[cid][k])] = true
 	var id: = str(it.get("id", ""))
 	var out: = []
-	if id == GameData.TOWER_WINGS or Equipment.item_def(it).get("fixed", false):
+	if (id == GameData.TOWER_WINGS and not GameData.MOD_WINGS_SELL) or Equipment.item_def(it).get("fixed", false):
 		return out
 	for o in Save.storage():
 		if str(o.get("id", "")) != id or used.has(str(o.get("uid", ""))) or Equipment.is_locked(o):
@@ -30688,8 +30702,12 @@ func _storage_sell(class_id: String, uid: String) -> void :
 		return
 
 
-	if str(it.get("id", "")) == GameData.TOWER_WINGS:
+	if str(it.get("id", "")) == GameData.TOWER_WINGS and not GameData.MOD_WINGS_SELL:
 		show_loadout(class_id, tr("Las %s no se pueden vender: cada clase las gana una sola vez.") % Equipment.item_name(it), false)
+		return
+	# [MOD] the one selling guard that stays: a pair some class still wears is not junk - unequip it first
+	if GameData.MOD_WINGS_SELL and Save.wings_worn_by(uid) != "":
+		show_loadout(class_id, tr("Las lleva %s: quítaselas del equipo inicial antes de venderlas.") % tr(str(GameData.CLASSES.get(Save.wings_worn_by(uid), {}).get("name", ""))), false)
 		return
 	if Equipment.item_def(it).get("fixed", false):
 		show_loadout(class_id, tr("Tus Puños no se venden: son el arma del Taekwon."), false)

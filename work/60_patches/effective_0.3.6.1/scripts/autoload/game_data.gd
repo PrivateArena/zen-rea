@@ -2310,9 +2310,17 @@ const COSMETIC_RARITY: = {
 
 
 
+# [MOD] Cosmetic gacha rarity table. Shipped (0.2.11): common .69 / rare .22 / epic .075 / legendary .01 /
+# unique .005. The cut comes out of common, redistributed up the ladder (common alone was 69% of
+# spins). Must keep summing to 1.00: gacha_panel.gd roll() walks unique->common subtracting each
+# weight from randf(), so a sum above 1 makes the lower tiers unreachable and a sum below 1 leaks
+# the remainder into common. Both the roll and the "Probabilidades" list read this one dict, so the
+# UI always shows the real odds. pity/epic_pity/dupe_coins untouched (0.2.11 turned dupe_coins into a
+# per-rarity refund table): with legendary at 10% the 12-spin hard-pity and the 5-spin epic pity are
+# now rarely the reason a good item drops.
 const GACHA: = {"coins": 5, "zeny": 20000000, "pity": 12, "epic_pity": 5, 
 	"dupe_coins": {"common": 1, "rare": 2, "epic": 3, "legendary": 5, "unique": 5}, 
-	"odds": {"common": 0.69, "rare": 0.22, "epic": 0.075, "legendary": 0.01, "unique": 0.005}}
+	"odds": {"common": 0.40, "rare": 0.30, "epic": 0.15, "legendary": 0.10, "unique": 0.05}}
 
 
 
@@ -6744,6 +6752,16 @@ const TOWER_CARRY_COLLECT: = ["xp", "loot", "ore", "card", "tame"]
 const DROP_BEAMS_MAX: = 8
 
 
+# [MOD] mod-v26 drop-marker cost (PATCH_SYSTEM §32). Every dropped card / ore / branch / chest gets a
+# ground glow: one extra Sprite3D (a 128x128 radial texture, unshaded, alpha-blended, ~3 m wide) plus an
+# INFINITE pulse Tween touching its alpha every frame. The beam above it is capped (DROP_BEAMS_MAX = 8);
+# the glow was unconditional, so a horde pile is dozens of extra nodes and draw calls on one screen.
+# Both knobs are ours and neither reads a game setting: your own Options > Graphics stays exactly as you
+# configured it. MOD_DROP_GLOW false = no drop glow at all (item sprite + beam still mark the drop).
+const MOD_DROP_GLOW: = true
+const MOD_DROP_GLOW_MAX: = 8
+
+
 
 const TRAP_DMG_MULT: = 1.8
 
@@ -8859,6 +8877,13 @@ const GEAR_GRADE_COST_DEFAULT: = 0.5
 const GRADE_PITY: = 0.025
 const GRADE_CHANCE_MAX: = 0.75
 const GRADE_PITY_MAX: = 40
+# [MOD] Grade success boost, one multiplier per TARGET tier (index 1..5 = D C B A S over
+# WEAPON_GRADES[].chance = .90 / .70 / .50 / .35 / .25). Applied inside grade_chance() below, so the roll,
+# the "% de éxito" label, the post-failure hint and the hover-card pity delta all move together. Result:
+# D 90% (unchanged), C 80.5%, B 75%, A 70%, S 65% - still monotone, still paid for in ore and zeny, but the
+# expected attempts for an S drop from ~3.3 to ~1.6. MOD_GRADE_CAP leaves headroom for the shipped pity.
+const MOD_GRADE_MULT: = [1.0, 1.15, 1.5, 2.0, 2.6]
+const MOD_GRADE_CAP: = 0.85
 
 
 
@@ -8874,6 +8899,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
 
 static func grade_chance(g: int, pity: int) -> float:
 	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
+	# [MOD] boost the base BEFORE the shipped pity line; the outer maxf() below then uses the boosted value
+	# as its floor, which is what lets the boost exceed GRADE_CHANCE_MAX (0.75) where the raw table was lower.
+	base = maxf(base, minf(MOD_GRADE_CAP, base * float(MOD_GRADE_MULT[clampi(g, 1, MOD_GRADE_MULT.size()) - 1])))
 	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
 
 
@@ -10726,6 +10754,19 @@ const HEL_WINGS_COLOR: = Color(1.0, 0.78, 0.32)
 
 
 
+# [MOD] Sword Wings: free swap + feather transfer + sellable (mod-v22, ported in v23/v24). See PATCH_SYSTEM.md §28.
+# MOD_WINGS_FREE      - any class can wear any pair (kills the `cls` lock in can_wear/loadout/Kafra grey-out)
+# MOD_WINGS_TRANSFER  - the feather level belongs to the CLASS: assigning a pair moves that class's whole
+#                       +N onto it and leaves the old pair at +0 (unclaimed, so it can be given away or sold)
+# MOD_WINGS_SELL      - wings can be sold from the Kafra warehouse (single pair + «Vender las N» bulk)
+# MOD_WINGS_REAWARD   - a class that owns no pair can win them again at the next Naght Sieger (safety net:
+#                       the shipped award is once per class FOREVER, so selling the last pair was permanent)
+const MOD_WINGS_FREE: = true
+const MOD_WINGS_TRANSFER: = true
+const MOD_WINGS_SELL: = true
+const MOD_WINGS_REAWARD: = true
+
+
 const WING_REFINE_MAX: = 10
 const WING_LEVELS: = [
 	"Tus atributos rinden completos hasta 12", 
@@ -10783,12 +10824,22 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
 
 
 const LEGEND_SOUL_PRICE: = 10
-const UNIQUE_MVP_CHANCE: = 0.017
-const UNIQUE_BOSS_CHANCE: = 0.0012
+# [MOD] mod-v32: the one knob for Unique gear drop rate, applied to the three base chances below.
+# Shipped (0.3.4.1) is MVP 0.017 / boss Treasure Box 0.0012 / Karma route 0.017, and each of those is
+# then scaled by unique_mult(danger) (UNIQUE_HELL_MULT x2 in Hell + HELL_UNIQUE_STEP per late-Hell tier)
+# and cut to xUNIQUE_OWNED_MULT once the whole party already owns that Unique - none of which this knob
+# touches. Scaled inside the const rather than at the three call sites (main.gd:5587/15578/19052,
+# karma.gd:355) so the Bestiary odds panel, which reads these same consts at bestiary.gd:987/989/1055,
+# keeps telling the truth. Why: a Unique sells for LEGEND_COINS.unique = 3 legendary coins
+# (core/equipment.gd:1332-1334, the coin Altair's Star Smith eats) and a Unique already occupies its own
+# LOADOUT_MAX_UNIQUE slot, so a duplicate Unique is worth nothing but coins - exactly the thing to farm.
+const MOD_UNIQUE_MULT: = 10.0
+const UNIQUE_MVP_CHANCE: = 0.017 * MOD_UNIQUE_MULT
+const UNIQUE_BOSS_CHANCE: = 0.0012 * MOD_UNIQUE_MULT
 
 
 
-const KARMA_UNIQUE_CHANCE: = 0.017
+const KARMA_UNIQUE_CHANCE: = 0.017 * MOD_UNIQUE_MULT
 const UNIQUE_HELL_MULT: = 2.0
 
 
@@ -11413,9 +11464,18 @@ const U_CLONE_NAMES: = {"bowling_bash": "Seyren", "sonic_blow": "Eremes", "cart_
 
 
 
-const LEGENDARY_CHANCE: = 0.0075
+# [MOD] mod-v32: the one knob for base legendary rate. LEGENDARY_CHANCE is the whole normal-drop term
+# (every chest/kill roll in Equipment.roll_item(), core/equipment.gd:812) and ELITE_LEGENDARY_CHANCE the
+# elite term; scaling both consts raises only the BASE, while the additive legend_bonus - the Altar of
+# Loki's +0.5% (ALTARS.loki.mods.legend) and GameData.danger_legend(danger) - is deliberately left
+# exactly as shipped, so no altar is buffed here. Nothing in the UI reads LEGENDARY_CHANCE, so the
+# HUD's "Legendarios +x%" (hud.gd:3072, which prints legend_bonus) still reports the bonus alone.
+# Note the shipped 0.3.0 set-gate (LEGENDARY_REDIRECT, equipment.gd:861) still voids a big slice of these
+# rolls on a normal map - untouched by v32, findings + the -32 % number: docs PATCH_SYSTEM §38.2.
+const MOD_LEGEND_MULT: = 4.0
+const LEGENDARY_CHANCE: = 0.0075 * MOD_LEGEND_MULT
 
-const ELITE_LEGENDARY_CHANCE: = 0.0008
+const ELITE_LEGENDARY_CHANCE: = 0.0008 * MOD_LEGEND_MULT
 
 
 const SKILL_BURST_RADIUS: = 1.6
@@ -12434,6 +12494,20 @@ const TOWN_NPCS: = [
 const ALTAR_EVERY: = [60.0, 90.0]
 const ALTAR_MAX: = 5
 const ALTAR_DIST: = [25.0, 30.0]
+# [MOD v33] Where a random altar is dropped, in tiles. One tile = one world unit (`ro_map.gd cell_center`),
+# the hero walks Player.move_speed = 4.0 u/s, and the camera is a 30 deg cone on a 9-70 unit boom
+# (main.gd:6343-6346, fov main.gd:1566), so the shipped 25-30 is 6.25-7.5 s of running and is *off screen* at
+# every zoom below ~55 (visible bearings at cam 42: 13 % at 25 tiles, 2 % at 30; at cam 24: 0 %). The ring
+# below is on screen at all normal zooms (100 % of bearings at cam >= 30, 91 %/74 % at cam 24) and costs
+# 1.75-2.5 s of walking. The lower bound is not smaller: ALTAR_RADIUS 1.8 is the channel ring and the rune
+# disc is 4.32 tiles across, so anything under ~5 tiles reads as "on top of me" and a hero standing between
+# two waiting altars cannot tell which one is filling.
+const MOD_ALTAR_DIST: = [7.0, 10.0]
+# [MOD v33] fallback rungs in altars.gd _free_spot(): the ring widened outward when the tight ring is all
+# wall, and the standoff floor below - the last-resort searches may come as close as this but no closer,
+# unless the hero is sealed in a room smaller than it (then the altar still spawns, as shipped).
+const MOD_ALTAR_WIDE: = 18.0
+const MOD_ALTAR_MIN: = 4.0
 const ALTAR_LIFE: = 120.0
 const ALTAR_CHANNEL: = 2.0
 const ALTAR_RADIUS: = 1.8
@@ -12539,6 +12613,36 @@ const ALTARS: = {
 
 
 
+# [MOD] Altar spawn weights, read at the roll site in core/altars.gd spawn() (the only place the
+# pool is picked; force-spawns from karma/net/debug bypass it). Shipped defaults are w=1.0 for every
+# rollable altar except yggdrasil (w=0.3) - 7.3 total, so each of the seven was 13.7% and yggdrasil
+# 4.1%. Rollable pool is the 8 ids WITHOUT "npc"/"karma": baldur/hel (karma) and hypnotist (npc) are
+# not here. New odds: odin/thor/loki/emperium 6.0 = 20.4% each (measured 200 k rolls of the real loop,
+# work/logs/altar_odds/: 20.47 / 20.34 / 20.41 / 20.39), yggdrasil 3.0 = 10.2% (kept at half the
+# others - it is the only rollable altar with an empty "bad", so the dev's own w=0.3 is a scarcity signal,
+# x10 here is already generous), freyja/niflheim/valkyrie 0.8 = 2.7% each. Total weight 29.4; the reward
+# pool (the five altars whose "good" is a real reward) is 91.9% of spawns - stock 58.9%, or 45.2% if you
+# count Emperium as a debuff altar, which is what v11 did and v15 undoes.
+# EMPERIUM moved 0.8 -> 6.0 in v15 - it was mis-grouped with the "bad four" in v11. Its "bad" is a fight
+# (EMPERIUM_GUARDS = 5 elites from the stage/tower tier pool, altars.gd:761-788) and its "good" is the best
+# payout in the table: a 3-roll bonus-2 MVP Treasure Box (altars.gd:796 -> main.gd:13598) plus +1 level per
+# hero (altars.gd:799-803). That box goes through roll_item()'s normal pool, so it is one of the two altars
+# that can mint Sword Wings (SWORD_WINGS_FARM_GUIDE.md §11). The genuinely bad three are the ones whose
+# "bad" side scales with the monster curve and pays nothing: enemy_dmg +20%, enemy_hp +25%, MVP +25% HP early.
+const MOD_ALTAR_W: = {"odin": 6.0, "thor": 6.0, "loki": 6.0, "yggdrasil": 3.0, "freyja": 0.8, "niflheim": 0.8, "valkyrie": 0.8, "emperium": 6.0}
+# [MOD] v36 crowd-capped altar filter: fraction of the live crowd cap (the cap spawn_enemy() enforces -
+# main.gd hard cap 120 solo / 150 coop, tower/horde lower it, plus the fuse that throttles spawns 1-in-4..30
+# from CROWD_FUSE_AT=25% of cap) at which spawn-increasing altars drop out of the Temple.draw() roll in
+# Altars.spawn(). Data-driven: every altar whose "mods" carry a positive "spawn" key - thor 0.4, freyr 0.3,
+# eir 0.3 (tier >= 3) - is pulled from the pool, so the slot goes to a reward altar instead. Past the fuse
+# zone the director drops the extra mobs anyway, so a spawn altar is dead weight there and no more XP/zeny.
+# 0.85 x 120 = 102 alive solo, where the fuse already throttles to 1-in-22; 1.0 = filter only at the hard cap.
+# Read at the roll site in core/altars.gd spawn() (_crowd_near_cap()); forced spawns (karma/net/debug) bypass it.
+const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
+# [MOD] Baldur vs Hel are a separate spawn (karma.gd, every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM):
+# shipped 50/50 pick_random(). 0.75 = three Baldur (heal, +10% HP, +5% dmg, Valhalla route) per Hel
+# (-15% max HP, Niflheim route).
+const MOD_KARMA_BALDUR: = 0.75
 const HYPNO_AT: = [150.0, 330.0, 510.0]
 const HYPNO_ENDLESS_EVERY: = 180.0
 const HYPNO_LIFE: = 120.0
@@ -13762,6 +13866,26 @@ const PICKUP_MERGE_EVERY: = 0.5
 const PICKUP_MERGE_CELL: = 2.5
 
 
+# [MOD] mod-v25 horde card-pickup cost. A merged pile delivers up to PICKUP_CAP.card copies in the ONE
+# frame the player walks over it, and the shipped collector pays per copy: Player.recompute(), an encrypted
+# Save.flush() of the whole profile, a probe file rewrite + a fresh scan of run_cards, an emote node and a
+# damage-number popup. Two knobs, both pure performance - every shipped effect (N copies, N socket
+# attempts, the same probe lines, the same UI message) is preserved:
+#   MOD_CARD_BATCH - collapse the per-copy work into one call per pickup event (World._take_cards).
+#   MOD_CARD_STACK - once more than PICKUP_CAP.card copies of one id are lying around, a new copy joins a
+#                    lying pile of that id instead of spawning another Sprite3D + beam + ground glow + two
+#                    tweens. Below the cap nothing is stacked: that is the state where the 0.5 s merge pass
+#                    leaves every copy where it fell, and relocating a copy can move it out of reach.
+# GameData.set_meta("card_batch_off" / "card_stack_off", true) puts the pre-v25 path back for an A/B. There is
+# NO bench flag on purpose: `updater.gd _enabled()` returns false for ANY user argument after `--`, so a
+# --hordefps-test run would not mount this pack at all and would measure the stock 0.1.273 scripts. The
+# measurement is the runtime tap in user://mod_probe_cards.txt (`cardlag:` + `growth:` lines), which fills
+# during an ordinary play-test: see PATCH_SYSTEM §30.5.
+const MOD_CARD_BATCH: = true
+const MOD_CARD_STACK: = true
+const MOD_PROBE_MS: = 1000
+
+
 
 
 
@@ -14184,8 +14308,22 @@ const MVP_SUMMON_CARD_PITY: = 25
 const MVP_FIGHT_CARD_CHANCE: = 0.3
 const MVP_CARD_CHANCE: = 0.285
 
+# [MOD] MOD_MVP_CARD_MULT: multiplier on the drop chance of MVP cards ONLY. The gate at every roll site
+# is GameData.is_mvp_card(card) - the card id, not the monster kind - so mob/elite/boss/raid-fight cards
+# keep their shipped odds (CARD_DROP_CHANCE, ELITE_CARD_CHANCE, BOSS_CARD_CHANCE, MVP_FIGHT_CARD_CHANCE
+# are untouched). Sites: World._kill (boss MVP, plus every MVP card that survives the hell pool swap)
+# and world.hell_late.shadow_down (hell shadow MVPs). 2.4 => 0.285 * 2.4 = 0.684 per MVP kill.
+const MOD_MVP_CARD_MULT: = 2.4
 
-
+# [MOD] MOD_MORROC_SPAWN: multiplier on the two Satan Morroc spawn rolls only. MorrocEvent.plan()
+# (one roll per normal run, MORROC.chance 0.35 -> 0.70) and MorrocEvent._schedule() (the endless
+# re-roll every MORROC.endless_every, 0.3 -> 0.6, still spaced by endless_gap 300s). Nothing else
+# on the path is touched: the danger >= MORROC.min_danger gate, the 300-360s window, the hard
+# deadline at stage-MVP minus (mvp_gap + omen), the 5s retry, the open-arena search and the
+# one-per-normal-run limit all stay as shipped, so 2.0 raises the per-run rate to ~70% x P(arena).
+# Values >= 2.86 make the roll itself always pass; only then does the arena search / deadline
+# become the whole remaining risk on tight dungeon maps.
+const MOD_MORROC_SPAWN: = 2.86
 
 const CARD_LUK_BONUS: = 0.008
 
@@ -14221,6 +14359,47 @@ const POWER_DROPS: = {
 	"frozen_rose": {"name": "Frozen Rose", "effect": "freeze", "duration": 6.0, "radius": 22.0, "chance": 0.00035, 
 		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
 }
+
+# [MOD] MOD_POWER_W: the MIX of power drops, in percent of every power drop that spawns (rows sum to 100).
+# Shipped mix: the four "chance" values are independent per-kill rolls, so on a normal kill bubble_gum is
+# 36.4% of the power drops and each of the other three 21.2%; on an elite kill (POWER_ELITE_CHANCE 0.15) and
+# on a broken prop (PROPS[].power) the id is `POWER_DROPS.keys().pick_random()` = 25% each. All three sites
+# now go through mod_power_pick(), so the numbers below are literally the mix you pick up.
+# frozen_rose (freezes the crowd = it reaches you slower, fewer kills) and siegfried_token (2.5 s of immunity
+# swallows every on-hit / on-damage proc you are tanking for) down to 1% each; bubble_gum (double zeny +
+# double cards + full-screen magnet, 30 s) and berserk_potion (+100% dmg, aspd/ haste/ move, 12 s) split 49/49.
+const MOD_POWER_W: = {"bubble_gum": 49.0, "berserk_potion": 49.0, "siegfried_token": 1.0, "frozen_rose": 1.0}
+
+# [MOD] MOD_POWER_RATE: how OFTEN a power drop appears, kept independent of the mix above. 1.0 = exactly as
+# shipped (the four chances sum to 0.165% per normal kill, before special_mult / drop / the fused-crowd
+# correction), 2.0 = twice as often. Applied per id inside mod_power_chance() so the "at least one of the four"
+# product stays exact.
+const MOD_POWER_RATE: = 1.0
+
+
+# [MOD] Probability that a kill drops SOME power (shipped per-id chances scaled by MOD_POWER_RATE, merged the
+# way World._drop_specials rolls them: 1 - product(1 - p), so 1 - product(1 - p*rate) is the same shape).
+static func mod_power_chance() -> float:
+	var none: = 1.0
+	for id in POWER_DROPS:
+		none *= 1.0 - clampf(float(POWER_DROPS[id].chance) * MOD_POWER_RATE, 0.0, 1.0)
+	return 1.0 - none
+
+
+# [MOD] Weighted id over POWER_DROPS by MOD_POWER_W. An id with no row (a power the devs add later) keeps
+# weight 1.0, so it still drops until it gets a row above.
+static func mod_power_pick() -> String:
+	var ids: Array = POWER_DROPS.keys()
+	var total: = 0.0
+	for id in ids:
+		total += float(MOD_POWER_W.get(id, 1.0))
+	var r: = randf() * total
+	for id in ids:
+		r -= float(MOD_POWER_W.get(id, 1.0))
+		if r <= 0.0:
+			return str(id)
+	return str(ids[0])
+
 
 const SKILL_POWERS: = {
 
@@ -14509,6 +14688,13 @@ const KAFRA_WALK_OPTS: = {
 	"respite": {"name": "Respiro Kafra", "icon": "skill:kyrie_eleison", "color": Color(0.55, 0.85, 1.0), "desc": "Durante %d s no sufres Desgaste y la Erosión no recorta tus curas."}, 
 	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
 }
+# [MOD v28] The Kafra walk (kafra_walk.gd offer()) always prepends "emperium" and fills the rest of the row
+# from KAFRA_WALK.pool at random. MOD_KAFRA_KEEP is the whitelist that roll passes: the four below are the
+# whole offer, every walk. The three it drops - mvp_half / valk_half (a one-MVP-only HP cut, dead weight on
+# any stage without a pending MVP/Valkyria) and golden (one Poring, a race for Zeny) - stay in the dict and
+# in KAFRA_WALK.pool untouched, because mvp_raid.gd:1153 indexes them for its own HUD text; they only stop
+# being offered. Empty list = shipped behaviour back verbatim. Analysis: PATCH_SYSTEM §34.
+const MOD_KAFRA_KEEP: = ["emperium", "ymir", "sweep", "star"]
 const THOR_TIME: = 6.0
 const WIND_STEP_CD: = 0.4
 const FREYA_EVERY: = 0.25

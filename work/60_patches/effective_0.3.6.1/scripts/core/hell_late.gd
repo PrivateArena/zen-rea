@@ -360,6 +360,11 @@ func shadow_down(e: Enemy, at: = Vector3.INF) -> void :
 	var card: = str(e.def.get("card", ""))
 	var p: Player = world.player
 	var drop: = world.drop_rate(p) if p != null and is_instance_valid(p) else 1.0
+	# [MOD] MOD_MVP_CARD_MULT: this shadow's own card is an MVP card by construction (shadows are stage
+	# MVPs), but keep the same is_mvp_card() gate as World._kill. `drop` is the shipped general drop rate
+	# (0.3.0: World.drop_rate = drop_find + ein_drop x featured x horde), the multiplier below is ours.
+	if GameData.is_mvp_card(card):
+		drop *= GameData.MOD_MVP_CARD_MULT
 	if GameData.CARDS.has(card) and randf() < GameData.MVP_CARD_CHANCE * GameData.HELL_SHADOW_CARD * drop\
 	* (GameData.PRIDE_CARD if world.pride_on() else 1.0):
 		world._drop_item(at + Vector3(0.6, 0, 0), "card", card)
