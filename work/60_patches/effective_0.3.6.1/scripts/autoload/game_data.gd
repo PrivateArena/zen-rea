@@ -12685,6 +12685,21 @@ const MOD_ALTAR_TIER_W: = {"good": 12.0, "mid": 3.0, "bad": 0.05}
 const MOD_ALTAR_BAD_MAX: = 1
 # [MOD v39] which bucket MOD_ALTAR_BAD_MAX guards (any name from MOD_ALTAR_TIER).
 const MOD_ALTAR_BAD_TIER: = "bad"
+# [MOD v40] MOD_ALTAR_SCRIPTED: the order the first N altars of a battle are OFFERED in, instead of the roll
+# (core/altars.gd spawn(), inserted right after the shipped Temple.draw() call - the random draw still runs
+# and is discarded, so every other line of the battle is untouched). Slot k of the array is the (k+1)-th
+# offer, counted from the same _drawn list the decay and the cap use: the script resets with the battle for
+# free, and a scripted offer still costs its slot (repeat decay, bad-bucket cap and once-skip all count it).
+# Past the end of the array the v39 bucket game resumes - [] is "off".
+# ["thor", "emperium", "emperium", "emperium", "thor", "thor"] = Thor first, three Emperiums, two more
+# Thors, then random: the ideal-luck opening this knob exists to simulate. Retune the list to your run.
+# The script OUTRANKS the skip lists - a scripted id appears even when the crowd filter or the once rule had
+# pulled it from the roll, and even a bad-bucket id with MOD_ALTAR_BAD_MAX = 0 - because the array IS the
+# wish. A typo is not a wish: an id that is not in ALTARS degrades that single slot back to the random roll
+# and mod_altar_problems() names it in user://mod_probe_altar_odds.txt at every battle start. Forced spawns
+# (karma's baldur/hel coin, net clients replaying the host's roll, the debug menu) never pass the roll site,
+# so they are never scripted; in coop the HOST scripts and clients replay it, order intact.
+const MOD_ALTAR_SCRIPTED: = ["thor", "emperium", "emperium", "emperium", "thor", "thor"]
 
 
 # [MOD v39] which bucket an id is in ("" when no bucket lists it, and weight() then uses the shipped "w").
@@ -12700,6 +12715,17 @@ func mod_altar_tier(id: String) -> String:
 # [MOD v39] the ids of one bucket (empty when the name is not in MOD_ALTAR_TIER).
 func mod_altar_ids(kind: String) -> Array:
 	return (MOD_ALTAR_TIER.get(kind, []) as Array).duplicate()
+
+
+# [MOD v40] the id scripted for the index-th offer of the battle, "" when this offer rolls at random (past
+# the end of MOD_ALTAR_SCRIPTED, or a slot whose id is not an altar). The caller passes _drawn.size() at
+# the roll site, so the counter resets with the battle and counts every offer, scripted or random alike.
+# Shared with work/logs/altar_odds the same way as the v39 helpers (mk_probe.py cuts this region verbatim).
+func mod_altar_scripted(index: int) -> String:
+	if index < 0 or index >= MOD_ALTAR_SCRIPTED.size():
+		return ""
+	var id: = str(MOD_ALTAR_SCRIPTED[index])
+	return id if ALTARS.has(id) else ""
 
 
 # [MOD v39] the base weight of one altar id, replacing ALTARS[id]["w"] at the roll site in core/temple.gd
@@ -12743,6 +12769,10 @@ func mod_altar_problems() -> Array:
 		# 99 is above every temple tier, so the tier gate cannot hide an id from this check
 		if not seen.has(str(id)):
 			out.append("\"%s\" is in no bucket -> it rolls at the shipped w %s" % [str(id), str(ALTARS[str(id)].get("w", 1.0))])
+	for i in MOD_ALTAR_SCRIPTED.size():
+		# [MOD v40] a scripted slot naming a non-altar degrades to the random roll (mod_altar_scripted) - say so
+		if not ALTARS.has(str(MOD_ALTAR_SCRIPTED[i])):
+			out.append("MOD_ALTAR_SCRIPTED[%d] \"%s\" is not an altar id -> offer %d rolls at random" % [i, str(MOD_ALTAR_SCRIPTED[i]), i + 1])
 	return out
 
 

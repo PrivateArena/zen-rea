@@ -539,6 +539,15 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 					if not skip.has(id):
 						skip.append(id)
 		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
+		# [MOD v40] MOD_ALTAR_SCRIPTED: slot _drawn.size() of the scripted order outranks the roll above - the
+		# random pick is discarded, everything else (rng consumption, the skip build, the empty-pool return for
+		# a slot the script does not fill) is the untouched v39 game. The scripted pick flows through the
+		# shipped lines below: it is appended to _drawn (repeat decay, bad cap and once-skip all count it) and
+		# your prayer mark still decides its good/bad side - the mod changes the order, not what you chose.
+		# If the pool went empty (draw "") but the script names an id, the scripted altar still spawns.
+		var mod_scripted: = GameData.mod_altar_scripted(_drawn.size())
+		if mod_scripted != "":
+			pick = mod_scripted
 		if pick == "":
 			return
 		_drawn.append(pick)

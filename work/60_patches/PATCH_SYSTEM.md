@@ -1,4 +1,4 @@
-# PATCH_SYSTEM.md — index of findings (§1–§43)
+# PATCH_SYSTEM.md — index of findings (§1–§44)
 
 The reverse-engineering findings used to live in this one 135 KB file; since 2026-12-07 they are split by
 topic into `docs/*.md`. This file is only the router: a `§N` reference anywhere in the repo points at a
@@ -97,6 +97,11 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §43.4 | The numbers (sim_tier.gd, 5 000 battles of 30 min) | [docs/mod-designs-v39-altar-buckets.md#434-the-numbers-worklogssaltar_oddssim_tiergd-5-000-battles-of-30-min] |
 | §43.5 | Baldur: the karma coin is not in this pool (0.75 → 0.5) | [docs/mod-designs-v39-altar-buckets.md#435-baldur-the-karma-coin-is-not-in-this-pool-075--05] |
 | §43.6 | How to retune (the loop the knob exists for) | [docs/mod-designs-v39-altar-buckets.md#436-how-to-retune-the-loop-the-knob-exists-for] |
+| §44 | mod v40 — MOD_ALTAR_SCRIPTED: the altar opening you write down (built + installed `3f5db3e4903de289…`) | [docs/mod-designs-v40-altar-scripted.md#44-mod-v40--mod_altar_scripted-the-altar-opening-you-write-down-built--installed-3f5db3e4903de289] |
+| §44.1 | The knob — one array, one helper, one insertion | [docs/mod-designs-v40-altar-scripted.md#441-the-knob--one-array-one-helper-one-insertion] |
+| §44.2 | Deliberate semantics | [docs/mod-designs-v40-altar-scripted.md#442-deliberate-semantics] |
+| §44.3 | Verification | [docs/mod-designs-v40-altar-scripted.md#443-verification] |
+| §44.4 | How to retune | [docs/mod-designs-v40-altar-scripted.md#444-how-to-retune] |
 | §39.1 | The shipped distance in units the player actually feels | [docs/mod-designs-v33-altar-distance.md#381-the-shipped-distance-in-units-the-player-actually-feels] |
 | §39.2 | Why "very close" does not mean "on me": the channel maths | [docs/mod-designs-v33-altar-distance.md#382-why-very-close-does-not-mean-on-me-the-channel-maths] |
 | §39.3 | The knob — three consts, two rewritten lines, one new function | [docs/mod-designs-v33-altar-distance.md#383-the-knob--three-consts-two-rewritten-lines-one-new-function] |
@@ -125,7 +130,7 @@ the `§` row here.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
   §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40) · v34→v35 (§41)
-  · v35→v36→v38 (§42) · v38→v39 (§43).
+  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44).
   Play-test debt follows that chain.
   v29/v30 (§35/§36) and v31 (§37) were built and reverted (2026-12); the § numbers are never reused, so §35–§37 are permanent gaps.
   The §35–§37 pointers inside the §38/§39 text dangle by design.

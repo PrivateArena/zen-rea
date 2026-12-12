@@ -23,7 +23,8 @@ EXTRA = ["const KARMA_ALTAR_FROM", "const KARMA_ALTAR_EVERY"]
 # every one of these must be inside the cut, or a sim is measuring something the game does not run
 MUST = ["const ALTAR_EVERY", "const MOD_ALTAR_TIER:", "const MOD_ALTAR_TIER_W:", "func mod_altar_weight",
         "func mod_altar_pool", "const MOD_ALTAR_BAD_MAX:", "const MOD_KARMA_BALDUR", "const ALTAR_REPEAT_K",
-        "const ALTAR_LAST_K", "const MOD_ALTAR_SPAWN_STACK_AT"] + EXTRA
+        "const ALTAR_LAST_K", "const MOD_ALTAR_SPAWN_STACK_AT", "const MOD_ALTAR_SCRIPTED:",
+        "func mod_altar_scripted"] + EXTRA
 
 src = io.open(SRC, encoding="utf-8").read()
 a = src.index(START)

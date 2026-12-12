@@ -17,6 +17,8 @@ extends SceneTree
 #    line - Baldur vs Hel per battle at the shipped KARMA_ALTAR_FROM / KARMA_ALTAR_EVERY cadence.
 # F. the sweep: the same battle replay at several weights for ONE bucket, so "what does my number do" is a
 #    measurement instead of an intuition. Run it after moving ids between buckets.
+# G. the v40 script: MOD_ALTAR_SCRIPTED read back through mod_altar_scripted() slot by slot (exact order, the
+#    slot past the array is random, a typo slot degrades to random) - the check the in-game probe cannot do.
 #
 # The weight and the pool are the game's own functions (mk_probe.py cuts mod_altar_weight()/mod_altar_pool()
 # verbatim into altars_data.gd), so this file cannot drift from the build it measures. Only the two repeat
@@ -304,6 +306,26 @@ func _init():
 		if shown == float(d.MOD_ALTAR_TIER_W[SWEEP_BUCKET]):
 			print("       ^ the shipped number")
 	scale_bucket = ""
+
+	print("")
+	print("== G. MOD_ALTAR_SCRIPTED: the opening the game will really offer, slot by slot")
+	var scripted: Array = d.MOD_ALTAR_SCRIPTED
+	if scripted.is_empty():
+		print("   empty -> every offer rolls at random (the v39 game)")
+	else:
+		var slots: = ""
+		for i in scripted.size():
+			var got: String = d.mod_altar_scripted(i)
+			var want: String = str(scripted[i])
+			if got == "":
+				slots += "%d:%s(typo->random) " % [i + 1, want]
+			else:
+				slots += "%d:%s " % [i + 1, got]
+			check(got == (want if d.ALTARS.has(want) else ""), "slot %d deals what the array says" % (i + 1))
+		print("   " + slots)
+		print("   offer %d onward: random" % (scripted.size() + 1))
+		check(d.mod_altar_scripted(scripted.size()) == "", "the first offer past the array rolls at random")
+		check(d.mod_altar_scripted(-1) == "", "a negative index rolls at random")
 
 	print("")
 	print("checks: %s" % ["ALL PASS" if fails.is_empty() else "%d FAILED" % fails.size()])
