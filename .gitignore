@@ -43,9 +43,10 @@
 !/work/60_patches/savedir.sh
 !/work/60_patches/lint-allow.txt
 !/work/60_patches/mod-latest.patch
-!/work/60_patches/effective_0.3.4/
-!/work/60_patches/effective_0.3.4.1/
+
+# Un-ignore latest version only
 !/work/60_patches/effective_0.3.6.1/
+
 # the wings accounting harness (PATCH_SYSTEM.md 28.2): the template + runners are source, wings_test.gd is generated
 !/work/60_patches/wings_test/
 /work/60_patches/wings_test/*
@@ -57,6 +58,11 @@
 # Ignore old version for cleaner search
 /work/60_patches/effective_0.2.3/
 /work/60_patches/effective_0.2.4/
+/work/60_patches/effective_0.2.7/
+/work/60_patches/effective_0.2.12/
+/work/60_patches/effective_0.3.0/
+/work/60_patches/effective_0.3.4/
+/work/60_patches/effective_0.3.4.1/
 # build/ and out/ under 60_patches are generated -> ignored
 
 # never track these, wherever they appear
@@ -79,9 +85,6 @@ gdre_export.log
 # patch --merge leftovers must never be tracked
 *.gd.orig
 *.rej
-/work/60_patches/effective_0.2.7/
-/work/60_patches/effective_0.2.12/
-/work/60_patches/effective_0.3.0/
 
 # The odds/cadence/card/power probes under work/logs/ are hand-written tools (they regenerate the numbers quoted
 # in SWORD_WINGS_FARM_GUIDE.md / PATCH_SYSTEM.md), so they are tracked; their extracted const files
