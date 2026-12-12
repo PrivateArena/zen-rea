@@ -68,6 +68,17 @@ func reset() -> void :
 	_prayers = {} if world != null and world.net != null and world.net.is_client() else Temple.prayers(cid)
 	_drawn.clear()
 	_timer = _next_wait()
+	# [MOD v39] What the bucket tables in game_data.gd (MOD_ALTAR_TIER / MOD_ALTAR_TIER_W) pay out at the
+	# Temple level this battle starts at, so an edit can be checked without doing arithmetic: one line per
+	# tier, "id(bucket) share of the roll", plus a WARNING for every id the tables do not place - the drift
+	# that let the old weight map quietly ignore five altars for five versions. Written once per battle;
+	# ./play.sh --probe reads it, work/logs/altar_odds/sim_tier.gd prints the same table headless.
+	var mod_odds: = GameData.mod_altar_odds()
+	print("MODPROBE altar odds (temple tier ", _tier, ")\n", mod_odds)
+	var mod_odds_f: = FileAccess.open("user://mod_probe_altar_odds.txt", FileAccess.WRITE)
+	if mod_odds_f != null:
+		mod_odds_f.store_string("battle start, temple tier %d at %s\n%s" % [
+			_tier, Time.get_datetime_string_from_system(), mod_odds])
 
 
 
@@ -507,6 +518,26 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 			for id in GameData.ALTARS:
 				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
 					skip.append(id)
+		# [MOD v39] the bad-bucket cap: once GameData.MOD_ALTAR_BAD_MAX altars of the guarded bucket have been
+		# OFFERED this battle (counted from _drawn, which is per-run and appended at offer time), every id of
+		# that bucket joins the skip list - so "rare" means "at most once", not "once and then again by luck".
+		# The shipped repeat decay is why a cap is needed at all: temple.gd:404 multiplies a weight by
+		# ALTAR_REPEAT_K (0.6) per time that id has come up, over an _drawn that is never trimmed, so an id
+		# nobody has seen keeps its full weight while the good ones sink - measured, that multiplies a small
+		# bucket's share 1.8-3.5x over a battle (work/logs/altar_odds/sim_tier.gd, part B). The weight decides
+		# how soon the one appearance is; this decides that it is the last. MOD_ALTAR_BAD_MAX = 0 skips the
+		# check entirely. Your own prayer is still respected: the pity narrows the pool AFTER the skip filter,
+		# so a bad god you marked PREFER can be forced while the bucket is still in the roll - and can never be
+		# resurrected once this cap has removed it (the mod changes what the game rolls, not what you chose).
+		if GameData.MOD_ALTAR_BAD_MAX > 0:
+			var mod_bad_seen: = 0
+			for id in _drawn:
+				if GameData.mod_altar_tier(str(id)) == GameData.MOD_ALTAR_BAD_TIER:
+					mod_bad_seen += 1
+			if mod_bad_seen >= GameData.MOD_ALTAR_BAD_MAX:
+				for id in GameData.mod_altar_ids(GameData.MOD_ALTAR_BAD_TIER):
+					if not skip.has(id):
+						skip.append(id)
 		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
 		if pick == "":
 			return

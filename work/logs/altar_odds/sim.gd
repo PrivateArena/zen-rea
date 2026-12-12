@@ -1,8 +1,12 @@
 extends SceneTree
 
 # Replays the roll loop of core/altars.gd spawn() (lines 240-252, verbatim structure) over the real
-# ALTARS/MOD_ALTAR_W consts extracted by mk_probe.py: once with stock weights ({} override -> w
-# default 1.0, yggdrasil 0.3) and once with the mod weights. 200k picks each.
+# ALTARS/bucket consts extracted by mk_probe.py: once with stock weights ({} override -> w default 1.0,
+# yggdrasil 0.3) and once with the mod weights. 200k picks each.
+# NOTE: the pool here is every id without an npc/karma flag, i.e. it also rolls the temple-gated
+# eir/skadi/vidarr that a tier-0 battle cannot see, and its good/bad groups are the v11-era lists. For the
+# tier-correct pool and the realised (not raw) shares, run sim_tier.gd - this file is the stock-vs-mod
+# comparison only.
 
 func roll(ids, altars, w, n):
 	var hits := {}
@@ -31,7 +35,8 @@ func _init():
 	print("rollable pool (no npc/karma ids): ", ids)
 	var N := 200000
 	var before = roll(ids, altars, {}, N)
-	var after = roll(ids, altars, d.MOD_ALTAR_W, N)
+	# {id: base weight} from the game's own mod_altar_weight() - see probe_util.gd
+	var after = roll(ids, altars, load("res://probe_util.gd").weights(d), N)
 	print("")
 	print("%-10s %7s %7s %7s  %s" % ["altar", "stock%", "mod%", "ratio", "shipped bad side"])
 	for id in ids:

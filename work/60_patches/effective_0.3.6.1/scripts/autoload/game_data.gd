@@ -12613,23 +12613,159 @@ const ALTARS: = {
 
 
 
-# [MOD] Altar spawn weights, read at the roll site in core/altars.gd spawn() (the only place the
-# pool is picked; force-spawns from karma/net/debug bypass it). Shipped defaults are w=1.0 for every
-# rollable altar except yggdrasil (w=0.3) - 7.3 total, so each of the seven was 13.7% and yggdrasil
-# 4.1%. Rollable pool is the 8 ids WITHOUT "npc"/"karma": baldur/hel (karma) and hypnotist (npc) are
-# not here. New odds: odin/thor/loki/emperium 6.0 = 20.4% each (measured 200 k rolls of the real loop,
-# work/logs/altar_odds/: 20.47 / 20.34 / 20.41 / 20.39), yggdrasil 3.0 = 10.2% (kept at half the
-# others - it is the only rollable altar with an empty "bad", so the dev's own w=0.3 is a scarcity signal,
-# x10 here is already generous), freyja/niflheim/valkyrie 0.8 = 2.7% each. Total weight 29.4; the reward
-# pool (the five altars whose "good" is a real reward) is 91.9% of spawns - stock 58.9%, or 45.2% if you
-# count Emperium as a debuff altar, which is what v11 did and v15 undoes.
-# EMPERIUM moved 0.8 -> 6.0 in v15 - it was mis-grouped with the "bad four" in v11. Its "bad" is a fight
-# (EMPERIUM_GUARDS = 5 elites from the stage/tower tier pool, altars.gd:761-788) and its "good" is the best
-# payout in the table: a 3-roll bonus-2 MVP Treasure Box (altars.gd:796 -> main.gd:13598) plus +1 level per
-# hero (altars.gd:799-803). That box goes through roll_item()'s normal pool, so it is one of the two altars
-# that can mint Sword Wings (SWORD_WINGS_FARM_GUIDE.md §11). The genuinely bad three are the ones whose
-# "bad" side scales with the monster curve and pays nothing: enemy_dmg +20%, enemy_hp +25%, MVP +25% HP early.
-const MOD_ALTAR_W: = {"odin": 6.0, "thor": 6.0, "loki": 6.0, "yggdrasil": 3.0, "freyja": 0.8, "niflheim": 0.8, "valkyrie": 0.8, "emperium": 6.0}
+# [MOD v39] ALTAR SPAWN ODDS - ASSIGN, DO NOT CALCULATE.
+# Every rollable altar id sits in exactly ONE bucket of MOD_ALTAR_TIER and inherits that bucket's number
+# from MOD_ALTAR_TIER_W. The roll (core/temple.gd weight() -> draw()) divides by whatever the live pool adds
+# up to, so nothing below is a percentage, nothing has to be renormalised, and moving a string between the
+# lists IS the whole edit. Read it as: good altars are what you want, mid is worth seeing, bad is a curse
+# you want once a battle at most (that tail is MOD_ALTAR_BAD_MAX, not the weight).
+#
+# What the shape implies, so an edit does not surprise you:
+# - ids inside one bucket are equally likely; a bucket with more ids in it takes a bigger share in total
+#   (count x weight), so promoting an altar into "good" also feeds the whole bucket.
+# - an id in NO bucket keeps the developer's own "w", so a god a future patch adds still rolls at its
+#   shipped frequency until you place it. That is how the old number-map went stale: it listed 8 ids while
+#   the dev's rollable pool in 0.3.6.1 is 13 - 0.3.0 added freyr/ullr ungated, eir/skadi at temple 3 and
+#   vidarr at temple 5, none of them ever listed, and the comment kept claiming "8 ids / 20.4% each" for
+#   five versions (docs/official-updates-0.3.x.md §27.3, docs/mod-designs-v36-altar-crowd-filter.md §42.4).
+#   mod_altar_problems() now names every unplaced id in the run probe, so the next dev patch shows up in
+#   user://mod_probe_altar_odds.txt (./play.sh --probe) instead of silently in the balance.
+# - want a fourth bucket (skadi rarer than eir)? add one line to each const. Bucket names are free-form,
+#   and a bucket with no weight in MOD_ALTAR_TIER_W falls back to the shipped "w" instead of to zero, so a
+#   typo can never make an altar disappear.
+# - the pool is Temple-gated too (ALTARS[id]["temple"]): eir/skadi need tier 3, vidarr tier 5, and _tier is
+#   snapshotted per battle (altars.gd:63), so upgrading the Temple mid-run does not widen the pool.
+#
+# THE BUCKETS (my default - move anything you disagree with):
+#   good   the reward altars, worth the walk: odin (procs/autocast +30%), thor (+30% skill dmg), ullr (+15%
+#          aspd and basic dmg), freyr (+40% summon/homunculus), loki (+30% card, +30% zeny, +0.5% legendary
+#          in chests), emperium (+35% xp plus its guard fight, which pays a 3-roll bonus-2 MVP Treasure Box
+#          through roll_item() - one of the two altars that can mint Sword Wings, see
+#          SWORD_WINGS_FARM_GUIDE.md §11 - and +1 level per hero: the best payout in the table, which is why
+#          v15 moved it out of the bad group), vidarr (reflect 50% and +6 armour - arguable, it pays only
+#          defence for the same enemy +20% dmg that puts freyja in "bad", so move it to "mid" if you are not
+#          running reflect/block).
+#   mid    real but narrow: yggdrasil (+1 life, +2 regen) is the only altar whose "bad" text is empty, which
+#          is the dev's own scarcity signal (shipped w 0.3). v13 kept it at half a good altar; here it is a
+#          quarter, because the good bucket has doubled in size since then.
+#   bad    the penalty scales with the monster curve and the reward does not: freyja (enemy +20% dmg for
+#          +8%/+15% crit), niflheim (enemy +25% hp), valkyrie (MVP 60 s early at +25% hp) - plus the two the
+#          dev weakened after they shipped: eir (+30% healing and a flat +3 regen, on a build that already
+#          heals) and skadi (+15% chance / +30% duration of statuses you are probably not stacking, for
+#          -12% movement).
+# eir and skadi also carry a positive "spawn" mod, so MOD_ALTAR_SPAWN_CROWD_AT / MOD_ALTAR_SPAWN_STACK_AT
+# below already pull them (with thor and freyr) out of the roll once the map is full or the spawn stack is
+# deep. baldur is not in this pool at all - it comes from the karma timer, and its nerf is MOD_KARMA_BALDUR.
+const MOD_ALTAR_TIER: = {
+	"good": ["odin", "thor", "loki", "emperium", "ullr", "freyr", "vidarr"],
+	"mid": ["yggdrasil"],
+	"bad": ["freyja", "niflheim", "valkyrie", "eir", "skadi"],
+}
+# [MOD v39] the weight of ONE altar of that bucket - a ratio on the FIRST roll of the battle, not a percent.
+# The realised number over a whole battle is NOT this divided by the pool, because the shipped repeat decay
+# (ALTAR_REPEAT_K) takes 40% off every altar that has already come up while a never-drawn one keeps its full
+# weight: measured at temple tier 3 over 30 min (work/logs/altar_odds/sim_tier.gd, 5 000 battles),
+#   good 12 -> 15.95% of the first roll, 19.0% of all offers   |  mid 3 -> 3.99% then 9.9% (yggdrasil ~2.3x/battle)
+#   bad 0.05 -> 0.07% each, 0.33% of the first roll as a bucket, 1.15% of all offers, and with
+#              MOD_ALTAR_BAD_MAX = 1 that is one bad altar in 27% of battles, never a second in the same one.
+# The sweep in sim_tier.gd part F prints that mapping for any weight: 0.3 -> 82% of battles, 0.1 -> 47%,
+# 0.05 -> 27%, 0.02 -> 11%, 0.006 -> 4%. Use it when you move ids between buckets, because the shares move
+# with the pool size: a bad bucket of 5 ids at 0.05 is five times as likely to appear as a bucket of one.
+const MOD_ALTAR_TIER_W: = {"good": 12.0, "mid": 3.0, "bad": 0.05}
+# [MOD v39] how many altars of the guarded bucket may be OFFERED in one battle before every id of that
+# bucket joins the skip list (core/altars.gd spawn(), the same list the crowd filter uses). This, not the
+# weight, is what makes "bad" read as rare: the shipped repeat decay (ALTAR_REPEAT_K 0.6 ^ times drawn, over
+# an _drawn history that is never trimmed - temple.gd:404) keeps pushing every not-yet-seen id UP: at the
+# swept 0.3 the bad bucket went from 1.96% of the first roll to 3.54% of every offer in a 30 min battle, with
+# up to six bad altars in one (sim_tier.gd, cap 0; at the shipped 0.05 it is 0.33% -> 1.15%, max 4).
+# 1 = at most one bad altar per battle, 0 = never roll one, 2+ = let the tail through. Offers, not takes - an
+# altar you walked past still cost the slot. It cannot out-vote your own prayer: if you mark a bad god PREFER,
+# the shipped pity (TEMPLE_PITY, temple.gd:427) still forces it while the bucket is in the pool, which is the
+# player's choice and stays untouched.
+const MOD_ALTAR_BAD_MAX: = 1
+# [MOD v39] which bucket MOD_ALTAR_BAD_MAX guards (any name from MOD_ALTAR_TIER).
+const MOD_ALTAR_BAD_TIER: = "bad"
+
+
+# [MOD v39] which bucket an id is in ("" when no bucket lists it, and weight() then uses the shipped "w").
+# If an id were in two buckets by mistake, the first one in MOD_ALTAR_TIER order wins; mod_altar_problems()
+# reports that case.
+func mod_altar_tier(id: String) -> String:
+	for kind in MOD_ALTAR_TIER:
+		if (MOD_ALTAR_TIER[kind] as Array).has(id):
+			return str(kind)
+	return ""
+
+
+# [MOD v39] the ids of one bucket (empty when the name is not in MOD_ALTAR_TIER).
+func mod_altar_ids(kind: String) -> Array:
+	return (MOD_ALTAR_TIER.get(kind, []) as Array).duplicate()
+
+
+# [MOD v39] the base weight of one altar id, replacing ALTARS[id]["w"] at the roll site in core/temple.gd
+# weight(). Not static and self-contained on purpose: mk_probe.py cuts this whole region verbatim into
+# work/logs/altar_odds/altars_data.gd, and the headless sims call the same function the game does.
+func mod_altar_weight(id: String) -> float:
+	var kind: = mod_altar_tier(id)
+	if kind == "" or not MOD_ALTAR_TIER_W.has(kind):
+		return float(ALTARS.get(id, {}).get("w", 1.0))
+	return float(MOD_ALTAR_TIER_W[kind])
+
+
+# [MOD v39] the ids the roll can see at temple tier t - mirrors Temple.gods() (temple.gd:218) without the
+# Temple autoload, so the probe copy of this file can use it too.
+func mod_altar_pool(t: int) -> Array:
+	var out: = []
+	for id in ALTARS:
+		var d: Dictionary = ALTARS[id]
+		if d.has("npc") or d.has("karma") or int(d.get("temple", 0)) > t:
+			continue
+		out.append(str(id))
+	return out
+
+
+# [MOD v39] the mistakes an edit can actually make, as text: an id in no bucket (the drift that made the old
+# map stale), an id in two, a name that is not an altar, a bucket with no weight. Written to the probe.
+func mod_altar_problems() -> Array:
+	var out: = []
+	var seen: = {}
+	for kind in MOD_ALTAR_TIER:
+		if not MOD_ALTAR_TIER_W.has(str(kind)):
+			out.append("bucket \"%s\" has no weight in MOD_ALTAR_TIER_W -> its altars keep the shipped w" % str(kind))
+		for id in (MOD_ALTAR_TIER[kind] as Array):
+			if seen.has(str(id)):
+				out.append("\"%s\" is in both \"%s\" and \"%s\" -> \"%s\" wins" % [str(id), str(seen[str(id)]), str(kind), str(seen[str(id)])])
+			elif not ALTARS.has(str(id)):
+				out.append("\"%s\" (%s bucket) is not an altar id" % [str(id), str(kind)])
+			else:
+				seen[str(id)] = str(kind)
+	for id in mod_altar_pool(99):
+		# 99 is above every temple tier, so the tier gate cannot hide an id from this check
+		if not seen.has(str(id)):
+			out.append("\"%s\" is in no bucket -> it rolls at the shipped w %s" % [str(id), str(ALTARS[str(id)].get("w", 1.0))])
+	return out
+
+
+# [MOD v39] what the two tables above really mean, one line per temple tier: "id bucket weight -> share of
+# the roll". Printed once per battle by core/altars.gd reset() into user://mod_probe_altar_odds.txt, so an
+# edit can be checked without doing arithmetic; the sims read the same function.
+func mod_altar_odds() -> String:
+	var out: = ""
+	for p in mod_altar_problems():
+		out += "WARNING " + str(p) + "\n"
+	var hi: = 0
+	for id in ALTARS:
+		hi = maxi(hi, int((ALTARS[id] as Dictionary).get("temple", 0)))
+	for t in hi + 1:
+		var ids: = mod_altar_pool(t)
+		var total: = 0.0
+		for id in ids:
+			total += mod_altar_weight(str(id))
+		var line: = "temple %d: %d ids, total weight %.2f ->" % [t, ids.size(), total]
+		for id in ids:
+			line += " %s(%s) %.2f%%" % [str(id), mod_altar_tier(str(id)), 100.0 * mod_altar_weight(str(id)) / total]
+		out += line + "\n"
+	return out
 # [MOD] v36 crowd-capped altar filter: fraction of the live crowd cap (the cap spawn_enemy() enforces -
 # main.gd hard cap 120 solo / 150 coop, tower/horde lower it, plus the fuse that throttles spawns 1-in-4..30
 # from CROWD_FUSE_AT=25% of cap) at which spawn-increasing altars drop out of the Temple.draw() roll in
@@ -12644,10 +12780,15 @@ const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
 # The 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive (1-in-4..25), so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir keep rolling - past this stack the fuse/cap zone mints no extra mobs anyway, so the reward altars should take the slot.
 # Read at the roll site in core/altars.gd spawn() beside _crowd_near_cap(); forced spawns (karma/net/debug) bypass the filter.
 const MOD_ALTAR_SPAWN_STACK_AT: = 0.9
-# [MOD] Baldur vs Hel are a separate spawn (karma.gd, every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM):
-# shipped 50/50 pick_random(). 0.75 = three Baldur (heal, +10% HP, +5% dmg, Valhalla route) per Hel
-# (-15% max HP, Niflheim route).
-const MOD_KARMA_BALDUR: = 0.75
+# [MOD] Baldur vs Hel are a separate spawn (karma.gd:163, one every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM:
+# ~9.5 of them in a 30 min battle). It is a forced spawn, so nothing above applies to it - no bucket, no pity,
+# no skip, no fit; this const IS the whole roll, and it is a probability, not a weight (0.0 = always Hel,
+# 1.0 = always Baldur). v11 set 0.75 (three Baldur per Hel) when the full heal plus +10% max HP was the best
+# of the pair. It is not any more: the karma dmg of both gods now lands in the same "risk" multiplier as the
+# route bonus (karma.gd:318 -> player.gd:3179, VALHALLA_DMG 0.2 vs HEL_PACT_DMG 0.5 per stack), so Hel's
+# -15% max HP buys twice the damage Valhalla does, and the play-test reads Baldur as the weaker prize. v39
+# takes the knob back to an even 0.5 - still half the karma altars, no longer three out of four.
+const MOD_KARMA_BALDUR: = 0.5
 const HYPNO_AT: = [150.0, 330.0, 510.0]
 const HYPNO_ENDLESS_EVERY: = 180.0
 const HYPNO_LIFE: = 120.0

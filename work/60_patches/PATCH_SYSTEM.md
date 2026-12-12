@@ -1,4 +1,4 @@
-# PATCH_SYSTEM.md — index of findings (§1–§42)
+# PATCH_SYSTEM.md — index of findings (§1–§43)
 
 The reverse-engineering findings used to live in this one 135 KB file; since 2026-12-07 they are split by
 topic into `docs/*.md`. This file is only the router: a `§N` reference anywhere in the repo points at a
@@ -90,6 +90,13 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §40 | mod v34 — the quiet stagger break: no burst, no stars, no flash, no hitstop (built + installed `c1db2e3ea580e72f…`) | [docs/mod-designs-v34-stagger-quiet.md#40-mod-v34--the-quiet-stagger-break-no-burst-no-stars-no-flash-no-hitstop-built--installed-c1db2e3ea580e72f] |
 | §41 | mod v35 — star potential: junk-line suppression replaces the stats boost (built + installed `5232ea94915e9069…`) | [docs/mod-designs-v35-pot-junk.md#41-mod-v35--star-potential-junk-line-suppression-replaces-the-stats-boost-built--installed-5232ea94915e9069] |
 | §42 | mod v36 — crowd-capped altar filter: spawn altars stop rolling while the map is full (built + installed `06cc0ea2230ad4d1…`); §42.6 = the v38 taken-stack arm after the play-test verdict (`08977d7acb7ea163…`) | [docs/mod-designs-v36-altar-crowd-filter.md#42-mod-v36--crowd-capped-altar-filter-spawn-altars-stop-rolling-while-the-map-is-full-built--installed-06cc0ea2230ad4d1] |
+| §43 | mod v39 — altar odds as three buckets: assign the list, not the numbers (built + installed `e8285c5a564a74d7…`) | [docs/mod-designs-v39-altar-buckets.md#43-mod-v39--altar-odds-as-three-buckets-assign-the-list-not-the-numbers-built--installed-e8285c5a564a74d7] |
+| §43.1 | The stale map, and why a map of numbers goes stale | [docs/mod-designs-v39-altar-buckets.md#431-the-stale-map-and-why-a-map-of-numbers-goes-stale] |
+| §43.2 | The knob — two consts, one cap, and the helpers the game and the probe share | [docs/mod-designs-v39-altar-buckets.md#432-the-knob--two-consts-one-cap-and-the-helpers-the-game-and-the-probe-share] |
+| §43.3 | Why a weight alone cannot deliver "rare": the decay is the pity the player meant | [docs/mod-designs-v39-altar-buckets.md#433-why-a-weight-alone-cannot-deliver-rare-the-decay-is-the-pity-the-player-meant] |
+| §43.4 | The numbers (sim_tier.gd, 5 000 battles of 30 min) | [docs/mod-designs-v39-altar-buckets.md#434-the-numbers-worklogssaltar_oddssim_tiergd-5-000-battles-of-30-min] |
+| §43.5 | Baldur: the karma coin is not in this pool (0.75 → 0.5) | [docs/mod-designs-v39-altar-buckets.md#435-baldur-the-karma-coin-is-not-in-this-pool-075--05] |
+| §43.6 | How to retune (the loop the knob exists for) | [docs/mod-designs-v39-altar-buckets.md#436-how-to-retune-the-loop-the-knob-exists-for] |
 | §39.1 | The shipped distance in units the player actually feels | [docs/mod-designs-v33-altar-distance.md#381-the-shipped-distance-in-units-the-player-actually-feels] |
 | §39.2 | Why "very close" does not mean "on me": the channel maths | [docs/mod-designs-v33-altar-distance.md#382-why-very-close-does-not-mean-on-me-the-channel-maths] |
 | §39.3 | The knob — three consts, two rewritten lines, one new function | [docs/mod-designs-v33-altar-distance.md#383-the-knob--three-consts-two-rewritten-lines-one-new-function] |
@@ -117,7 +124,8 @@ the `§` row here.
   ("a patch is a full content drop") by §29.1; §10/§14/§19 prose by §22.5 where they differ.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
-  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40) · v34→v35 (§41).
+  §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40) · v34→v35 (§41)
+  · v35→v36→v38 (§42) · v38→v39 (§43).
   Play-test debt follows that chain.
   v29/v30 (§35/§36) and v31 (§37) were built and reverted (2026-12); the § numbers are never reused, so §35–§37 are permanent gaps.
   The §35–§37 pointers inside the §38/§39 text dangle by design.

@@ -105,7 +105,8 @@ gdre_export.log
 /work/logs/choice_odds_v19/*
 !/work/logs/power_mix/
 /work/logs/power_mix/*
-!/work/logs/*/sim.gd
+!/work/logs/*/sim*.gd
+!/work/logs/*/probe_util.gd
 !/work/logs/*/mk_probe.py
 !/work/logs/*/project.godot
 !/work/logs/*/README.md
