@@ -12191,6 +12191,15 @@ const ALTARS: = {
 # that can mint Sword Wings (SWORD_WINGS_FARM_GUIDE.md §11). The genuinely bad three are the ones whose
 # "bad" side scales with the monster curve and pays nothing: enemy_dmg +20%, enemy_hp +25%, MVP +25% HP early.
 const MOD_ALTAR_W: = {"odin": 6.0, "thor": 6.0, "loki": 6.0, "yggdrasil": 3.0, "freyja": 0.8, "niflheim": 0.8, "valkyrie": 0.8, "emperium": 6.0}
+# [MOD] v36 crowd-capped altar filter: fraction of the live crowd cap (the cap spawn_enemy() enforces -
+# main.gd hard cap 120 solo / 150 coop, tower/horde lower it, plus the fuse that throttles spawns 1-in-4..30
+# from CROWD_FUSE_AT=25% of cap) at which spawn-increasing altars drop out of the Temple.draw() roll in
+# Altars.spawn(). Data-driven: every altar whose "mods" carry a positive "spawn" key - thor 0.4, freyr 0.3,
+# eir 0.3 (tier >= 3) - is pulled from the pool, so the slot goes to a reward altar instead. Past the fuse
+# zone the director drops the extra mobs anyway, so a spawn altar is dead weight there and no more XP/zeny.
+# 0.85 x 120 = 102 alive solo, where the fuse already throttles to 1-in-22; 1.0 = filter only at the hard cap.
+# Read at the roll site in core/altars.gd spawn() (_crowd_near_cap()); forced spawns (karma/net/debug) bypass it.
+const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
 # [MOD] Baldur vs Hel are a separate spawn (karma.gd, every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM):
 # shipped 50/50 pick_random(). 0.75 = three Baldur (heal, +10% HP, +5% dmg, Valhalla route) per Hel
 # (-15% max HP, Niflheim route).

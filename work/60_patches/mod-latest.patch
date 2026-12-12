@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
-index 9bcf479..b326390 100644
+index 9bcf479..8954ceb 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/autoload/game_data.gd
 @@ -2269,9 +2269,17 @@ const COSMETIC_RARITY: = {
@@ -153,7 +153,7 @@ index 9bcf479..b326390 100644
  const ALTAR_LIFE: = 120.0
  const ALTAR_CHANNEL: = 2.0
  const ALTAR_RADIUS: = 1.8
-@@ -12100,6 +12174,27 @@ const ALTARS: = {
+@@ -12100,6 +12174,36 @@ const ALTARS: = {
  
  
  
@@ -174,6 +174,15 @@ index 9bcf479..b326390 100644
 +# that can mint Sword Wings (SWORD_WINGS_FARM_GUIDE.md §11). The genuinely bad three are the ones whose
 +# "bad" side scales with the monster curve and pays nothing: enemy_dmg +20%, enemy_hp +25%, MVP +25% HP early.
 +const MOD_ALTAR_W: = {"odin": 6.0, "thor": 6.0, "loki": 6.0, "yggdrasil": 3.0, "freyja": 0.8, "niflheim": 0.8, "valkyrie": 0.8, "emperium": 6.0}
++# [MOD] v36 crowd-capped altar filter: fraction of the live crowd cap (the cap spawn_enemy() enforces -
++# main.gd hard cap 120 solo / 150 coop, tower/horde lower it, plus the fuse that throttles spawns 1-in-4..30
++# from CROWD_FUSE_AT=25% of cap) at which spawn-increasing altars drop out of the Temple.draw() roll in
++# Altars.spawn(). Data-driven: every altar whose "mods" carry a positive "spawn" key - thor 0.4, freyr 0.3,
++# eir 0.3 (tier >= 3) - is pulled from the pool, so the slot goes to a reward altar instead. Past the fuse
++# zone the director drops the extra mobs anyway, so a spawn altar is dead weight there and no more XP/zeny.
++# 0.85 x 120 = 102 alive solo, where the fuse already throttles to 1-in-22; 1.0 = filter only at the hard cap.
++# Read at the roll site in core/altars.gd spawn() (_crowd_near_cap()); forced spawns (karma/net/debug) bypass it.
++const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
 +# [MOD] Baldur vs Hel are a separate spawn (karma.gd, every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM):
 +# shipped 50/50 pick_random(). 0.75 = three Baldur (heal, +10% HP, +5% dmg, Valhalla route) per Hel
 +# (-15% max HP, Niflheim route).
@@ -181,7 +190,7 @@ index 9bcf479..b326390 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -13291,6 +13386,26 @@ const PICKUP_MERGE_EVERY: = 0.5
+@@ -13291,6 +13395,26 @@ const PICKUP_MERGE_EVERY: = 0.5
  const PICKUP_MERGE_CELL: = 2.5
  
  
@@ -208,7 +217,7 @@ index 9bcf479..b326390 100644
  
  
  
-@@ -13705,8 +13820,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -13705,8 +13829,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -233,7 +242,7 @@ index 9bcf479..b326390 100644
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -13743,6 +13872,47 @@ const POWER_DROPS: = {
+@@ -13743,6 +13881,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -281,7 +290,7 @@ index 9bcf479..b326390 100644
  const SKILL_POWERS: = {
  
  	"tower_wind": {"name": "Viento de la torre", "mods": {"move": 0.6}, "color": Color(0.85, 0.7, 1.0), 
-@@ -14014,6 +14184,13 @@ const KAFRA_WALK_OPTS: = {
+@@ -14014,6 +14193,13 @@ const KAFRA_WALK_OPTS: = {
  	"golden": {"name": "Poring Dorado", "icon": "gold_coin", "color": Color(0.85, 0.6, 0.1), "desc": "Aparece un Poring Dorado con tesoro: ¡atrápalo antes de que escape!"}, 
  	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
  }
@@ -420,7 +429,7 @@ index 0999b75..5a5c777 100644
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd b/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd
-index 2f5e1da..5f7f37c 100644
+index 2f5e1da..4dad6b3 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/altars.gd
 @@ -33,6 +33,23 @@ var _prayers: = {}
@@ -568,6 +577,44 @@ index 2f5e1da..5f7f37c 100644
  
  func _free_spot_try(near: float, far: float, any_gap: bool) -> Vector3:
  	var best: = Vector3.INF
+@@ -391,6 +498,15 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+ 		for id in GameData.ALTARS:
+ 			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
+ 				skip.append(id)
++		# [MOD] v36 crowd-capped altar filter: once the live crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the
++		# spawn_enemy() cap, spawn-increasing altars (a positive "spawn" mod) are dead weight - the director
++		# drops the extra mobs (hard cap + fuse) - so pull them from the roll via the shipped skip list and
++		# let the reward altars take the slot. Dynamic: when the crowd thins they are rollable again.
++		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
++		if _crowd_near_cap():
++			for id in GameData.ALTARS:
++				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
++					skip.append(id)
+ 		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
+ 		if pick == "":
+ 			return
+@@ -448,6 +564,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+ 
+ 
+ 
++# [MOD] v36: true when the live crowd is at/over MOD_ALTAR_SPAWN_CROWD_AT of the cap spawn_enemy()
++# enforces (same math: solo MAX_ENEMIES, coop MAX_ENEMIES_COOP, tower/horde lower it). Read only by
++# spawn()'s crowd-capped altar filter; the roll site is the only consumer, forced spawns bypass it.
++func _crowd_near_cap() -> bool:
++	if world == null or world.enemies == null or world.heroes == null:
++		return false
++	var coop: bool = world.heroes.size() > 1
++	var cap: int = maxi(GameData.MAX_ENEMIES, GameData.MAX_ENEMIES_COOP if not OS.has_feature("web") else 0) if coop else GameData.MAX_ENEMIES
++	if world.tower != null:
++		cap = mini(cap, GameData.CROWD_CAP_TOWER_COOP if coop else GameData.CROWD_CAP_TOWER)
++	if world.horde:
++		cap = GameData.HORDE_CAP_COOP if coop else GameData.HORDE_CAP
++	return world.enemies.size() >= int(cap * GameData.MOD_ALTAR_SPAWN_CROWD_AT)
++
++
+ func _rune_circle(col: Color) -> MeshInstance3D:
+ 	if _ring_shader == null:
+ 		_ring_shader = Shader.new()
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd b/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
 index 36e8c62..e29b7b0 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/enemy.gd
@@ -1154,7 +1201,7 @@ index 60ca0fa..26c9509 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.3.4.1/scripts/core/player.gd b/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
-index 15ec2fe..d7681dc 100644
+index 15ec2fe..630b5a8 100644
 --- a/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.4.1/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -1194,7 +1241,7 @@ index 15ec2fe..d7681dc 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v32 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0"
++const MOD_TAG: = "mod-v36 on 0.3.4.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85"
 +
  
  signal leveled_up

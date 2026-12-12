@@ -1,4 +1,4 @@
-# PATCH_SYSTEM.md — index of findings (§1–§41)
+# PATCH_SYSTEM.md — index of findings (§1–§42)
 
 The reverse-engineering findings used to live in this one 135 KB file; since 2026-12-07 they are split by
 topic into `docs/*.md`. This file is only the router: a `§N` reference anywhere in the repo points at a
@@ -89,6 +89,7 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §39 | mod v33 — the altar ring 25-30 tiles → 7-10 tiles (built + installed `83fae819950bb7a5…`) | [docs/mod-designs-v33-altar-distance.md#39-mod-v33--the-altar-ring-25-30-tiles--7-10-tiles-built--installed-83fae819950bb7a5] |
 | §40 | mod v34 — the quiet stagger break: no burst, no stars, no flash, no hitstop (built + installed `c1db2e3ea580e72f…`) | [docs/mod-designs-v34-stagger-quiet.md#40-mod-v34--the-quiet-stagger-break-no-burst-no-stars-no-flash-no-hitstop-built--installed-c1db2e3ea580e72f] |
 | §41 | mod v35 — star potential: junk-line suppression replaces the stats boost (built + installed `5232ea94915e9069…`) | [docs/mod-designs-v35-pot-junk.md#41-mod-v35--star-potential-junk-line-suppression-replaces-the-stats-boost-built--installed-5232ea94915e9069] |
+| §42 | mod v36 — crowd-capped altar filter: spawn altars stop rolling while the map is full (built + installed `06cc0ea2230ad4d1…`) | [docs/mod-designs-v36-altar-crowd-filter.md#42-mod-v36--crowd-capped-altar-filter-spawn-altars-stop-rolling-while-the-map-is-full-built--installed-06cc0ea2230ad4d1] |
 | §39.1 | The shipped distance in units the player actually feels | [docs/mod-designs-v33-altar-distance.md#381-the-shipped-distance-in-units-the-player-actually-feels] |
 | §39.2 | Why "very close" does not mean "on me": the channel maths | [docs/mod-designs-v33-altar-distance.md#382-why-very-close-does-not-mean-on-me-the-channel-maths] |
 | §39.3 | The knob — three consts, two rewritten lines, one new function | [docs/mod-designs-v33-altar-distance.md#383-the-knob--three-consts-two-rewritten-lines-one-new-function] |

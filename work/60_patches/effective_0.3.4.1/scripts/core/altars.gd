@@ -498,6 +498,15 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 		for id in GameData.ALTARS:
 			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
 				skip.append(id)
+		# [MOD] v36 crowd-capped altar filter: once the live crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the
+		# spawn_enemy() cap, spawn-increasing altars (a positive "spawn" mod) are dead weight - the director
+		# drops the extra mobs (hard cap + fuse) - so pull them from the roll via the shipped skip list and
+		# let the reward altars take the slot. Dynamic: when the crowd thins they are rollable again.
+		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
+		if _crowd_near_cap():
+			for id in GameData.ALTARS:
+				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
+					skip.append(id)
 		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
 		if pick == "":
 			return
@@ -553,6 +562,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 		"card": card, "near": 0.0, "pulse": 0.0, "pray": pray})
 
 
+
+
+# [MOD] v36: true when the live crowd is at/over MOD_ALTAR_SPAWN_CROWD_AT of the cap spawn_enemy()
+# enforces (same math: solo MAX_ENEMIES, coop MAX_ENEMIES_COOP, tower/horde lower it). Read only by
+# spawn()'s crowd-capped altar filter; the roll site is the only consumer, forced spawns bypass it.
+func _crowd_near_cap() -> bool:
+	if world == null or world.enemies == null or world.heroes == null:
+		return false
+	var coop: bool = world.heroes.size() > 1
+	var cap: int = maxi(GameData.MAX_ENEMIES, GameData.MAX_ENEMIES_COOP if not OS.has_feature("web") else 0) if coop else GameData.MAX_ENEMIES
+	if world.tower != null:
+		cap = mini(cap, GameData.CROWD_CAP_TOWER_COOP if coop else GameData.CROWD_CAP_TOWER)
+	if world.horde:
+		cap = GameData.HORDE_CAP_COOP if coop else GameData.HORDE_CAP
+	return world.enemies.size() >= int(cap * GameData.MOD_ALTAR_SPAWN_CROWD_AT)
 
 
 func _rune_circle(col: Color) -> MeshInstance3D:
