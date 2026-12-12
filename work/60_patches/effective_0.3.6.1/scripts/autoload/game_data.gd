@@ -12639,6 +12639,11 @@ const MOD_ALTAR_W: = {"odin": 6.0, "thor": 6.0, "loki": 6.0, "yggdrasil": 3.0, "
 # 0.85 x 120 = 102 alive solo, where the fuse already throttles to 1-in-22; 1.0 = filter only at the hard cap.
 # Read at the roll site in core/altars.gd spawn() (_crowd_near_cap()); forced spawns (karma/net/debug) bypass it.
 const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
+# [MOD] v38 altar filter, second arm: the taken spawn stack (altars.mod("spawn"), summed per take()) at which spawn-increasing altars drop out of the roll even when the crowd is below MOD_ALTAR_SPAWN_CROWD_AT.
+# 0.9 = three Thor (3 x 0.4 = 1.2) or three Freyr/Eir (3 x 0.3 = 0.9); two stacks (0.8) still roll.
+# The 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive (1-in-4..25), so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir keep rolling - past this stack the fuse/cap zone mints no extra mobs anyway, so the reward altars should take the slot.
+# Read at the roll site in core/altars.gd spawn() beside _crowd_near_cap(); forced spawns (karma/net/debug) bypass the filter.
+const MOD_ALTAR_SPAWN_STACK_AT: = 0.9
 # [MOD] Baldur vs Hel are a separate spawn (karma.gd, every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM):
 # shipped 50/50 pick_random(). 0.75 = three Baldur (heal, +10% HP, +5% dmg, Valhalla route) per Hel
 # (-15% max HP, Niflheim route).

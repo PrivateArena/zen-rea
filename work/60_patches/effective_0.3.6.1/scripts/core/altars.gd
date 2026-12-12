@@ -498,12 +498,11 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 		for id in GameData.ALTARS:
 			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
 				skip.append(id)
-		# [MOD] v36 crowd-capped altar filter: once the live crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the
-		# spawn_enemy() cap, spawn-increasing altars (a positive "spawn" mod) are dead weight - the director
-		# drops the extra mobs (hard cap + fuse) - so pull them from the roll via the shipped skip list and
-		# let the reward altars take the slot. Dynamic: when the crowd thins they are rollable again.
+		# [MOD] v36/v38 altar filter: spawn-increasing altars (a positive "spawn" mod) are dead weight once the crowd is deep, so pull them from the roll via the shipped skip list and let the reward altars take the slot.
+		# Two arms: the crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the spawn_enemy() cap (v36, dynamic - rollable again when it thins), or the taken spawn stack mod("spawn") has reached MOD_ALTAR_SPAWN_STACK_AT (v38, sticky).
+		# The v38 arm exists because the 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive, so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir kept rolling after 3+ stacks.
 		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
-		if _crowd_near_cap():
+		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT:
 			for id in GameData.ALTARS:
 				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
 					skip.append(id)

@@ -95,3 +95,15 @@ is **10 ids, not the 8 the `MOD_ALTAR_W` comment claims** — see §42.4.
 - `./play.sh --status`: `patch_0.3.4.1.pck  19 MB  MODIFIED_our_edit  06cc0ea2230ad4d1…`.
 - Play-test (human): stack Thor altars until the crowd pins, then watch which altars the director offers —
   at ≥ 102/120 alive no thor/freyr/eir should appear until the crowd thins below it.
+
+## 42.6 Play-test verdict: the crowd arm never opened — v38 adds a taken-stack arm (built + installed `08977d7acb7ea163…`)
+
+The 2026-12-12 play-test on the v37 build (`051416d9…`, the filter re-applied on official 0.3.6.1) reported the filter "didn't work": after 3+ spawn altars, thor/freyr/eir kept appearing in the rolls.
+The code was not missing: the installed pack's sha matched `out/`, the probes proved it was the build that ran (last activity 11:29 vs pack 10:45), and decompiling the shipped `altars.gdc` back out of the pack shows `_crowd_near_cap()` and the `MOD_ALTAR_SPAWN_CROWD_AT` gate verbatim.
+The gate simply never opened — its only arm keys on the live crowd (≥ 0.85 × cap = 102/120 solo), and the director's fuse makes that state rare for any build that can kill: from 30 alive every plain spawn attempt must pay 1-in-(4 + 3·⌊(alive−30)/12⌋), i.e. 1-in-22 at 102 and 1-in-25 at the cap, so the crowd equilibrates where spawn throughput meets kill rate — far under 102 for a competent build — and even a momentary pin re-arms thor the instant the crowd thins.
+§42.1's premise ("the crowd sits at the cap") came from the original report's build; the filter keyed on the wrong signal for the general case: what the player stacked is the **taken spawn total**, not the current alive count.
+v38 adds the second arm: `MOD_ALTAR_SPAWN_STACK_AT = 0.9` (`game_data.gd`, next to `MOD_ALTAR_SPAWN_CROWD_AT`) — when `altars.mod("spawn")` (the sum `take()` accumulates; thor 0.4 / freyr 0.3 / eir 0.3, so three stacks = 0.9–1.2, two = 0.6–0.8) reaches 0.9, the same skip-list filter arms regardless of crowd.
+Sticky by design: past three stacks the marginal spawn rate mints no extra mobs in the fuse/cap zone (§42.1), so the slot belongs to a reward altar for the rest of the run; the crowd arm stays for the "map full without stacks" case (horde, events).
+One line changed at the roll site (`if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT:`), zero rewritten shipped lines, zero new lint-allow rows; MOD_TAG `mod-v37` → `mod-v38` + token `altar_stack=0.9`.
+Pack 23,004,868 B, sha `08977d7acb7ea163…`, installed; audit clean (altars/player/game_data: every source line present in the bytecode).
+Play-test (human): take three spawn altars, then watch the offers — no thor/freyr/eir for the rest of the run, and the reward-altar share rises by the ×1.29 of §42.3 from the third stack on.

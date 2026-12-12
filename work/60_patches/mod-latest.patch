@@ -1,5 +1,5 @@
 diff --git a/work/60_patches/effective_0.3.6.1/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.6.1/scripts/autoload/game_data.gd
-index 73548dc..431da41 100644
+index 73548dc..3d6d3e7 100644
 --- a/work/60_patches/effective_0.3.6.1/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.6.1/scripts/autoload/game_data.gd
 @@ -2310,9 +2310,17 @@ const COSMETIC_RARITY: = {
@@ -153,7 +153,7 @@ index 73548dc..431da41 100644
  const ALTAR_LIFE: = 120.0
  const ALTAR_CHANNEL: = 2.0
  const ALTAR_RADIUS: = 1.8
-@@ -12539,6 +12613,36 @@ const ALTARS: = {
+@@ -12539,6 +12613,41 @@ const ALTARS: = {
  
  
  
@@ -183,6 +183,11 @@ index 73548dc..431da41 100644
 +# 0.85 x 120 = 102 alive solo, where the fuse already throttles to 1-in-22; 1.0 = filter only at the hard cap.
 +# Read at the roll site in core/altars.gd spawn() (_crowd_near_cap()); forced spawns (karma/net/debug) bypass it.
 +const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
++# [MOD] v38 altar filter, second arm: the taken spawn stack (altars.mod("spawn"), summed per take()) at which spawn-increasing altars drop out of the roll even when the crowd is below MOD_ALTAR_SPAWN_CROWD_AT.
++# 0.9 = three Thor (3 x 0.4 = 1.2) or three Freyr/Eir (3 x 0.3 = 0.9); two stacks (0.8) still roll.
++# The 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive (1-in-4..25), so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir keep rolling - past this stack the fuse/cap zone mints no extra mobs anyway, so the reward altars should take the slot.
++# Read at the roll site in core/altars.gd spawn() beside _crowd_near_cap(); forced spawns (karma/net/debug) bypass the filter.
++const MOD_ALTAR_SPAWN_STACK_AT: = 0.9
 +# [MOD] Baldur vs Hel are a separate spawn (karma.gd, every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM):
 +# shipped 50/50 pick_random(). 0.75 = three Baldur (heal, +10% HP, +5% dmg, Valhalla route) per Hel
 +# (-15% max HP, Niflheim route).
@@ -190,7 +195,7 @@ index 73548dc..431da41 100644
  const HYPNO_AT: = [150.0, 330.0, 510.0]
  const HYPNO_ENDLESS_EVERY: = 180.0
  const HYPNO_LIFE: = 120.0
-@@ -13762,6 +13866,26 @@ const PICKUP_MERGE_EVERY: = 0.5
+@@ -13762,6 +13871,26 @@ const PICKUP_MERGE_EVERY: = 0.5
  const PICKUP_MERGE_CELL: = 2.5
  
  
@@ -217,7 +222,7 @@ index 73548dc..431da41 100644
  
  
  
-@@ -14184,8 +14308,22 @@ const MVP_SUMMON_CARD_PITY: = 25
+@@ -14184,8 +14313,22 @@ const MVP_SUMMON_CARD_PITY: = 25
  const MVP_FIGHT_CARD_CHANCE: = 0.3
  const MVP_CARD_CHANCE: = 0.285
  
@@ -242,7 +247,7 @@ index 73548dc..431da41 100644
  
  const CARD_LUK_BONUS: = 0.008
  
-@@ -14222,6 +14360,47 @@ const POWER_DROPS: = {
+@@ -14222,6 +14365,47 @@ const POWER_DROPS: = {
  		"color": Color(0.55, 0.85, 1.0), "desc": "Congela a todos los monstruos cercanos durante 6 segundos."}, 
  }
  
@@ -290,7 +295,7 @@ index 73548dc..431da41 100644
  const SKILL_POWERS: = {
  
  	"druid_beast": {"name": "Bestia primigenia", "color": Color(0.95, 0.55, 0.3), "duration": 8.0, 
-@@ -14509,6 +14688,13 @@ const KAFRA_WALK_OPTS: = {
+@@ -14509,6 +14693,13 @@ const KAFRA_WALK_OPTS: = {
  	"respite": {"name": "Respiro Kafra", "icon": "skill:kyrie_eleison", "color": Color(0.55, 0.85, 1.0), "desc": "Durante %d s no sufres Desgaste y la Erosión no recorta tus curas."}, 
  	"star": {"name": "Poder del Nivel 99", "icon": "skill:assumptio", "color": Color(0.2, 0.55, 0.95), "desc": "¡Derrota a tus enemigos con solo tocarlos con el poder del nivel 99! Además, ¡eres intocable! (%d s)"}, 
  }
@@ -429,7 +434,7 @@ index fa6e28a..ccfc867 100644
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
 diff --git a/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd b/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd
-index 2f5e1da..4dad6b3 100644
+index 2f5e1da..b9a5774 100644
 --- a/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd
 +++ b/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd
 @@ -33,6 +33,23 @@ var _prayers: = {}
@@ -577,23 +582,22 @@ index 2f5e1da..4dad6b3 100644
  
  func _free_spot_try(near: float, far: float, any_gap: bool) -> Vector3:
  	var best: = Vector3.INF
-@@ -391,6 +498,15 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+@@ -391,6 +498,14 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
  		for id in GameData.ALTARS:
  			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
  				skip.append(id)
-+		# [MOD] v36 crowd-capped altar filter: once the live crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the
-+		# spawn_enemy() cap, spawn-increasing altars (a positive "spawn" mod) are dead weight - the director
-+		# drops the extra mobs (hard cap + fuse) - so pull them from the roll via the shipped skip list and
-+		# let the reward altars take the slot. Dynamic: when the crowd thins they are rollable again.
++		# [MOD] v36/v38 altar filter: spawn-increasing altars (a positive "spawn" mod) are dead weight once the crowd is deep, so pull them from the roll via the shipped skip list and let the reward altars take the slot.
++		# Two arms: the crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the spawn_enemy() cap (v36, dynamic - rollable again when it thins), or the taken spawn stack mod("spawn") has reached MOD_ALTAR_SPAWN_STACK_AT (v38, sticky).
++		# The v38 arm exists because the 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive, so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir kept rolling after 3+ stacks.
 +		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
-+		if _crowd_near_cap():
++		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT:
 +			for id in GameData.ALTARS:
 +				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
 +					skip.append(id)
  		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
  		if pick == "":
  			return
-@@ -448,6 +564,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+@@ -448,6 +563,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
  
  
  
@@ -1201,7 +1205,7 @@ index 0b0f818..a1ea76b 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.3.6.1/scripts/core/player.gd b/work/60_patches/effective_0.3.6.1/scripts/core/player.gd
-index 3bd2ff9..622e9fc 100644
+index 3bd2ff9..ab1e784 100644
 --- a/work/60_patches/effective_0.3.6.1/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.6.1/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -1241,7 +1245,7 @@ index 3bd2ff9..622e9fc 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v37 on 0.3.6.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85"
++const MOD_TAG: = "mod-v38 on 0.3.6.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_w=[6,3,0.8] altar_emp=6.0 karma_baldur=0.75 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9"
 +
  
  signal leveled_up
