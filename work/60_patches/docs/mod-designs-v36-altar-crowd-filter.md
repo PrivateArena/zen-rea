@@ -107,3 +107,10 @@ Sticky by design: past three stacks the marginal spawn rate mints no extra mobs 
 One line changed at the roll site (`if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT:`), zero rewritten shipped lines, zero new lint-allow rows; MOD_TAG `mod-v37` → `mod-v38` + token `altar_stack=0.9`.
 Pack 23,004,868 B, sha `08977d7acb7ea163…`, installed; audit clean (altars/player/game_data: every source line present in the bytecode).
 Play-test (human): take three spawn altars, then watch the offers — no thor/freyr/eir for the rest of the run, and the reward-altar share rises by the ×1.29 of §42.3 from the third stack on.
+
+### 42.6.1 Simulated verification (headless) — and the float boundary it caught
+
+The §42.3 tooling was extended for v38: `mk_probe.py 0.3.6.1` re-extracts the table (126 lines, both filter consts), and the new `sim_stack.gd` replays (A) the threshold boundary over taken-stack combos, (B) the tier-0/3 rolls free vs armed (200k each), and (C) 20 000 runs of 40 min, offer every U(60,90)s (`ALTAR_EVERY`), tier-0 pool, player takes everything — v36-effective (no stack arm) vs v38. Output kept as `odds_0.3.6.1_v38.txt`; exit 0, ALL CHECKS PASS.
+The sim caught a real bug in v38 as first written: `0.3+0.3+0.3 = 0.8999999999999998 < 0.9`, so **freyr×3 / eir×3 never armed** (the run replay even showed a 4th spawn take slipping through; thor combos were fine at 1.1–1.2). Fixed with a 1e-6 slack at the roll site — one line, still zero rewritten shipped lines.
+Measured: the armed roll drops thor/freyr/eir to 0.00% at both tiers (pool 10→8 / 12→9, never empty; reward share ×1.285 / ×1.321 ≈ §42.3's ×1.29). Run replay: arms in 98.3% of runs, p50 at the 3rd spawn take (15.0 min); spawn takes per run 7.04 → 2.98 (max 3); spawn offers after arming: **0**. The 1.7% never-armed runs are the binomial tail offered <3 spawn altars in 40 min — nothing to filter, not a failure.
+Rebuilt + installed with the fix: pack sha `8774ce8b92d9d45b…` (CHANGELOG 2026-12-12, "mod v38 fix").

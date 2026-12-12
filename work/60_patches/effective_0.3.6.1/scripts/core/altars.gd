@@ -501,8 +501,9 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 		# [MOD] v36/v38 altar filter: spawn-increasing altars (a positive "spawn" mod) are dead weight once the crowd is deep, so pull them from the roll via the shipped skip list and let the reward altars take the slot.
 		# Two arms: the crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the spawn_enemy() cap (v36, dynamic - rollable again when it thins), or the taken spawn stack mod("spawn") has reached MOD_ALTAR_SPAWN_STACK_AT (v38, sticky).
 		# The v38 arm exists because the 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive, so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir kept rolling after 3+ stacks.
+		# The 1e-6 slack is float hygiene, not balance: three 0.3 stacks accumulate as 0.8999999999999998, so the bare ">=" would let freyr/eir x3 slip past the designed 3-stack boundary (caught by sim_stack.gd part A).
 		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
-		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT:
+		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT - 0.000001:
 			for id in GameData.ALTARS:
 				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
 					skip.append(id)

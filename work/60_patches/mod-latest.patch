@@ -434,7 +434,7 @@ index fa6e28a..ccfc867 100644
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
 diff --git a/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd b/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd
-index 2f5e1da..b9a5774 100644
+index 2f5e1da..1c01629 100644
 --- a/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd
 +++ b/work/60_patches/effective_0.3.6.1/scripts/core/altars.gd
 @@ -33,6 +33,23 @@ var _prayers: = {}
@@ -582,22 +582,23 @@ index 2f5e1da..b9a5774 100644
  
  func _free_spot_try(near: float, far: float, any_gap: bool) -> Vector3:
  	var best: = Vector3.INF
-@@ -391,6 +498,14 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+@@ -391,6 +498,15 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
  		for id in GameData.ALTARS:
  			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
  				skip.append(id)
 +		# [MOD] v36/v38 altar filter: spawn-increasing altars (a positive "spawn" mod) are dead weight once the crowd is deep, so pull them from the roll via the shipped skip list and let the reward altars take the slot.
 +		# Two arms: the crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the spawn_enemy() cap (v36, dynamic - rollable again when it thins), or the taken spawn stack mod("spawn") has reached MOD_ALTAR_SPAWN_STACK_AT (v38, sticky).
 +		# The v38 arm exists because the 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive, so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir kept rolling after 3+ stacks.
++		# The 1e-6 slack is float hygiene, not balance: three 0.3 stacks accumulate as 0.8999999999999998, so the bare ">=" would let freyr/eir x3 slip past the designed 3-stack boundary (caught by sim_stack.gd part A).
 +		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
-+		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT:
++		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT - 0.000001:
 +			for id in GameData.ALTARS:
 +				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
 +					skip.append(id)
  		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
  		if pick == "":
  			return
-@@ -448,6 +563,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+@@ -448,6 +564,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
  
  
  
