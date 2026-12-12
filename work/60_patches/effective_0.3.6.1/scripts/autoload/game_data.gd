@@ -12657,9 +12657,9 @@ const ALTARS: = {
 # below already pull them (with thor and freyr) out of the roll once the map is full or the spawn stack is
 # deep. baldur is not in this pool at all - it comes from the karma timer, and its nerf is MOD_KARMA_BALDUR.
 const MOD_ALTAR_TIER: = {
-	"good": ["odin", "thor", "loki", "emperium", "ullr", "freyr", "vidarr"],
+	"good": ["emperium", "loki", "thor", "valkyrie", "ullr"],
 	"mid": ["yggdrasil"],
-	"bad": ["freyja", "niflheim", "valkyrie", "eir", "skadi"],
+	"bad": ["freyja", "niflheim", "eir", "skadi", "freyr", "vidarr", "odin"],
 }
 # [MOD v39] the weight of ONE altar of that bucket - a ratio on the FIRST roll of the battle, not a percent.
 # The realised number over a whole battle is NOT this divided by the pool, because the shipped repeat decay
