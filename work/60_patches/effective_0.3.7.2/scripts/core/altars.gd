@@ -33,6 +33,23 @@ var _prayers: = {}
 var _drawn: Array = []
 
 
+# [MOD v33] measured placement statistics for user://mod_probe_altar.txt - one counter per rung of
+# _free_spot() (see the comment there), the closest/farthest drop, and the worst walk detour ratio.
+var mod_spot_calls: = 0
+
+var mod_spot_rungs: = [0, 0, 0, 0, 0]
+
+var mod_spot_none: = 0
+
+var mod_spot_near: = INF
+
+var mod_spot_far: = 0.0
+
+var mod_spot_detour: = 0.0
+
+var _mod_spot_written: = -1000000
+
+
 func reset() -> void :
 	for a in waiting:
 		if is_instance_valid(a.node):
@@ -51,6 +68,17 @@ func reset() -> void :
 	_prayers = {} if world != null and world.net != null and world.net.is_client() else Temple.prayers(cid)
 	_drawn.clear()
 	_timer = _next_wait()
+	# [MOD v39] What the bucket tables in game_data.gd (MOD_ALTAR_TIER / MOD_ALTAR_TIER_W) pay out at the
+	# Temple level this battle starts at, so an edit can be checked without doing arithmetic: one line per
+	# tier, "id(bucket) share of the roll", plus a WARNING for every id the tables do not place - the drift
+	# that let the old weight map quietly ignore five altars for five versions. Written once per battle;
+	# ./play.sh --probe reads it, work/logs/altar_odds/sim_tier.gd prints the same table headless.
+	var mod_odds: = GameData.mod_altar_odds()
+	print("MODPROBE altar odds (temple tier ", _tier, ")\n", mod_odds)
+	var mod_odds_f: = FileAccess.open("user://mod_probe_altar_odds.txt", FileAccess.WRITE)
+	if mod_odds_f != null:
+		mod_odds_f.store_string("battle start, temple tier %d at %s\n%s" % [
+			_tier, Time.get_datetime_string_from_system(), mod_odds])
 
 
 
@@ -246,15 +274,35 @@ const ALTAR_MIN_GAP: = 4.6
 
 
 
+# [MOD v33] The shipped search, one rung wider at a time: the MOD_ALTAR_DIST ring, then that ring widened
+# out to MOD_ALTAR_WIDE, then the whole band from the MOD_ALTAR_MIN standoff out to the shipped far bound,
+# then the 8-direction projection at the mod radius, and last the shipped projection at the shipped radius,
+# line for line. Rung 1 is the answer in an open field; 2-5 only mean the hero is standing in a corner, and
+# every rung is nearer than the shipped 25-30 tiles.
 func _free_spot(any_gap: = false) -> Vector3:
-	var best: = _free_spot_try(GameData.ALTAR_DIST[0], GameData.ALTAR_DIST[1], any_gap)
+	var best: = _free_spot_try(float(GameData.MOD_ALTAR_DIST[0]), float(GameData.MOD_ALTAR_DIST[1]), any_gap)
+	var rung: = 1
 
 	if best == Vector3.INF:
-		best = _free_spot_try(GameData.ALTAR_DIST[0] * 0.4, GameData.ALTAR_DIST[1], any_gap)
+		rung = 2
+		best = _free_spot_try(float(GameData.MOD_ALTAR_DIST[0]), GameData.MOD_ALTAR_WIDE, any_gap)
 
 
 
 	if best == Vector3.INF:
+		rung = 3
+		best = _free_spot_try(GameData.MOD_ALTAR_MIN, float(GameData.ALTAR_DIST[1]), any_gap)
+
+
+
+	if best == Vector3.INF:
+		rung = 4
+		best = _free_spot_aim(any_gap, float(GameData.MOD_ALTAR_DIST[0]))
+
+
+
+	if best == Vector3.INF:
+		rung = 5
 		var from: = world.player.position
 		for k in 8:
 			var p: = world.map.reachable_point(from + Vector3(float(GameData.ALTAR_DIST[0]), 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
@@ -263,7 +311,77 @@ func _free_spot(any_gap: = false) -> Vector3:
 			if any_gap or waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
 				best = p
 				break
+	_probe_spot(rung, best)
 	return best
+
+
+
+
+
+# [MOD v33] the 8-direction projection at the mod radius - eight rays at `at` tiles, each snapped to the
+# nearest walkable tile - like the shipped one below it, with two changes: the closest hit wins instead of
+# the first one, and a point the snap dragged back inside the MOD_ALTAR_MIN standoff is only used if nothing
+# else was found, so a hero who already stands next to an altar does not get a second one dropped under his
+# feet while a usable tile is a few steps away.
+func _free_spot_aim(any_gap: bool, at: float) -> Vector3:
+	var from: = world.player.position
+	var near_best: = Vector3.INF
+	var near_d: = INF
+	var last: = Vector3.INF
+	var last_d: = INF
+	for k in 8:
+		var p: = world.map.reachable_point(from + Vector3(at, 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
+		if p == Vector3.INF:
+			continue
+		if not any_gap and not waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
+			continue
+		var d: = Vector2(p.x - from.x, p.z - from.z).length()
+		if d < GameData.MOD_ALTAR_MIN:
+			if d < last_d:
+				last = p
+				last_d = d
+			continue
+		if d < near_d:
+			near_best = p
+			near_d = d
+	if near_best != Vector3.INF:
+		return near_best
+	return last
+
+
+
+
+
+# [MOD v33] the measurement, not the guess: which rung answered, how far the drop really was, and the worst
+# detour the walk filter let through. Counters run per placement (a spawn, and a relocation when a Horde
+# Descent floor changes under the hero - horde_descent.gd:365 asks the same search); the print and the file
+# are throttled to GameData.MOD_PROBE_MS like the other probes, and walk_steps is already built for this
+# frame by the search above it.
+func _probe_spot(rung: int, at: Vector3) -> void :
+	mod_spot_calls += 1
+	mod_spot_rungs[rung - 1] = int(mod_spot_rungs[rung - 1]) + 1
+	if at == Vector3.INF:
+		mod_spot_none += 1
+	else:
+		var from: = world.player.position
+		var d: = Vector2(at.x - from.x, at.z - from.z).length()
+		var s: = float(world.map.walk_steps(at, from))
+		mod_spot_near = minf(mod_spot_near, d)
+		mod_spot_far = maxf(mod_spot_far, d)
+		if s > 0.0:
+			mod_spot_detour = maxf(mod_spot_detour, s / maxf(1.0, d))
+	if Time.get_ticks_msec() - _mod_spot_written < GameData.MOD_PROBE_MS:
+		return
+	_mod_spot_written = Time.get_ticks_msec()
+	var t: = "placements=%d none=%d rung[7-10,7-18,4-30,aim7,aim25]=%s dist=%.1f..%.1f tiles (%.2f..%.2f s at 4 u/s) worst_walk/straight=%.2f (ring=%s wide=%.0f min=%.1f shipped=%s)" % [
+		mod_spot_calls, mod_spot_none, str(mod_spot_rungs), mod_spot_near, mod_spot_far, mod_spot_near / 4.0,
+		mod_spot_far / 4.0, mod_spot_detour, str(GameData.MOD_ALTAR_DIST), GameData.MOD_ALTAR_WIDE,
+		GameData.MOD_ALTAR_MIN, str(GameData.ALTAR_DIST)]
+	print("MODPROBE altar: ", t)
+	var f: = FileAccess.open("user://mod_probe_altar.txt", FileAccess.WRITE)
+	if f != null:
+		f.store_string(t + "\nat=" + Time.get_datetime_string_from_system() + "\n")
+		f.close()
 
 
 
@@ -391,7 +509,45 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 		for id in GameData.ALTARS:
 			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
 				skip.append(id)
+		# [MOD] v36/v38 altar filter: spawn-increasing altars (a positive "spawn" mod) are dead weight once the crowd is deep, so pull them from the roll via the shipped skip list and let the reward altars take the slot.
+		# Two arms: the crowd is at MOD_ALTAR_SPAWN_CROWD_AT of the spawn_enemy() cap (v36, dynamic - rollable again when it thins), or the taken spawn stack mod("spawn") has reached MOD_ALTAR_SPAWN_STACK_AT (v38, sticky).
+		# The v38 arm exists because the 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive, so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir kept rolling after 3+ stacks.
+		# The 1e-6 slack is float hygiene, not balance: three 0.3 stacks accumulate as 0.8999999999999998, so the bare ">=" would let freyr/eir x3 slip past the designed 3-stack boundary (caught by sim_stack.gd part A).
+		# Pure insertion into the shipped skip build; the Temple.draw() call below is untouched.
+		if _crowd_near_cap() or mod("spawn") >= GameData.MOD_ALTAR_SPAWN_STACK_AT - 0.000001:
+			for id in GameData.ALTARS:
+				if float(GameData.ALTARS[id].get("mods", {}).get("spawn", 0.0)) > 0.0 and not skip.has(id):
+					skip.append(id)
+		# [MOD v39] the bad-bucket cap: once GameData.MOD_ALTAR_BAD_MAX altars of the guarded bucket have been
+		# OFFERED this battle (counted from _drawn, which is per-run and appended at offer time), every id of
+		# that bucket joins the skip list - so "rare" means "at most once", not "once and then again by luck".
+		# The shipped repeat decay is why a cap is needed at all: temple.gd:404 multiplies a weight by
+		# ALTAR_REPEAT_K (0.6) per time that id has come up, over an _drawn that is never trimmed, so an id
+		# nobody has seen keeps its full weight while the good ones sink - measured, that multiplies a small
+		# bucket's share 1.8-3.5x over a battle (work/logs/altar_odds/sim_tier.gd, part B). The weight decides
+		# how soon the one appearance is; this decides that it is the last. MOD_ALTAR_BAD_MAX = 0 skips the
+		# check entirely. Your own prayer is still respected: the pity narrows the pool AFTER the skip filter,
+		# so a bad god you marked PREFER can be forced while the bucket is still in the roll - and can never be
+		# resurrected once this cap has removed it (the mod changes what the game rolls, not what you chose).
+		if GameData.MOD_ALTAR_BAD_MAX > 0:
+			var mod_bad_seen: = 0
+			for id in _drawn:
+				if GameData.mod_altar_tier(str(id)) == GameData.MOD_ALTAR_BAD_TIER:
+					mod_bad_seen += 1
+			if mod_bad_seen >= GameData.MOD_ALTAR_BAD_MAX:
+				for id in GameData.mod_altar_ids(GameData.MOD_ALTAR_BAD_TIER):
+					if not skip.has(id):
+						skip.append(id)
 		pick = Temple.draw(_tier, _prayers, _drawn, skip, build_fit())
+		# [MOD v40] MOD_ALTAR_SCRIPTED: slot _drawn.size() of the scripted order outranks the roll above - the
+		# random pick is discarded, everything else (rng consumption, the skip build, the empty-pool return for
+		# a slot the script does not fill) is the untouched v39 game. The scripted pick flows through the
+		# shipped lines below: it is appended to _drawn (repeat decay, bad cap and once-skip all count it) and
+		# your prayer mark still decides its good/bad side - the mod changes the order, not what you chose.
+		# If the pool went empty (draw "") but the script names an id, the scripted altar still spawns.
+		var mod_scripted: = GameData.mod_altar_scripted(_drawn.size())
+		if mod_scripted != "":
+			pick = mod_scripted
 		if pick == "":
 			return
 		_drawn.append(pick)
@@ -446,6 +602,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
 		"card": card, "near": 0.0, "pulse": 0.0, "pray": pray})
 
 
+
+
+# [MOD] v36: true when the live crowd is at/over MOD_ALTAR_SPAWN_CROWD_AT of the cap spawn_enemy()
+# enforces (same math: solo MAX_ENEMIES, coop MAX_ENEMIES_COOP, tower/horde lower it). Read only by
+# spawn()'s crowd-capped altar filter; the roll site is the only consumer, forced spawns bypass it.
+func _crowd_near_cap() -> bool:
+	if world == null or world.enemies == null or world.heroes == null:
+		return false
+	var coop: bool = world.heroes.size() > 1
+	var cap: int = maxi(GameData.MAX_ENEMIES, GameData.MAX_ENEMIES_COOP if not OS.has_feature("web") else 0) if coop else GameData.MAX_ENEMIES
+	if world.tower != null:
+		cap = mini(cap, GameData.CROWD_CAP_TOWER_COOP if coop else GameData.CROWD_CAP_TOWER)
+	if world.horde:
+		cap = GameData.HORDE_CAP_COOP if coop else GameData.HORDE_CAP
+	return world.enemies.size() >= int(cap * GameData.MOD_ALTAR_SPAWN_CROWD_AT)
 
 
 func _rune_circle(col: Color) -> MeshInstance3D:
