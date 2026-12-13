@@ -109,6 +109,7 @@ examples: §30 (batching), §32 (a cap, zero rewritten lines, and a list of what
 §33 (the same shape for a QoL toggle: one gate inside the one function that animates the thing) and §34 (the
 same shape again for a pick list: a whitelist const plus one filter, because a `shuffle()` + `slice()` roll has
 no weight to zero).
+Since v41 the knobs of `autoload/game_data.gd` all live in one `[MOD] KNOB SECTION` directly under `extends Node` (INDEX first, groups A-F); the mid-file `[MOD]` rows there are only the four in-place touch points (three rewritten const groups + the `grade_chance()` gate), each with a pointer back to the section. New knobs go into the section, not into the body.
 
 ## House rules
 
