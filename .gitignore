@@ -46,6 +46,7 @@
 
 # Un-ignore latest version only
 !/work/60_patches/effective_0.3.6.1/
+!/work/60_patches/effective_0.3.7.2/
 
 # the wings accounting harness (PATCH_SYSTEM.md 28.2): the template + runners are source, wings_test.gd is generated
 !/work/60_patches/wings_test/
