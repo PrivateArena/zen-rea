@@ -54,6 +54,9 @@ extends Node
 #   G. rhythm QoL
 #        MOD_FOCUS_AT_PLAYER                the Clown/Gypsy focus circle rides on the character
 #                                           (core/encore.gd place_focus + ui/metronome_hud.gd _process, §45)
+#   H. oaths
+#        MOD_OATH_NULL                      sworn-but-silent combat effects - points still paid
+#                                           (core/oaths.gd on_spawn + core/main.gd _hell_setup, §47)
 # ==========================================================================================================
 # ----------------------------------------------------------------------------------------------------------
 # [MOD] A. DROP RATES - gacha mix, unique + legendary base rates, MVP cards, Morroc, power drops
@@ -480,6 +483,28 @@ const MOD_KAFRA_KEEP: = ["emperium", "ymir", "sweep", "star"]
 # beats miss exactly as shipped), and tap mode (rhythm_tap) never enters these functions. false = the
 # shipped near-random spot back verbatim. Analysis: PATCH_SYSTEM §45.
 const MOD_FOCUS_AT_PLAYER: = true
+
+# ----------------------------------------------------------------------------------------------------------
+# [MOD] H. OATHS - swear for the points, skip the combat effect
+# ----------------------------------------------------------------------------------------------------------
+
+# [MOD v44] MOD_OATH_NULL: oath ids whose COMBAT effect is nullified while the oath stays sworn. The
+# reward side is untouched: the ranks can still be checked in the oath menu, GameData.oath_points()
+# counts them, and everything that pays off the points (oath_zeny, Oaths.score_mult, the danger board)
+# sees the full total - a nulled oath pays its bonus and throws nothing. Each effect is switched off
+# at the single site where it touches the battle:
+#   "kyrie"  - the enemy shield roll in Oaths.on_spawn (oaths.gd, rank read as 0): mobs spawn without
+#              the 30% Kyrie barrier. Bosses never had it; the player's own Kyrie Eleison defensive
+#              skill is NOT this oath and is untouched.
+#   "wounds" - the healing cut + heal-per-second cap in World._hell_setup (main.gd): heal_mult keeps
+#              the shipped Hell penalty (HELL_HEAL/HELL_HEAL_CAP at hell >= 2) and loses only the
+#              x0.8/x0.65 and the WOUNDS_CAP term.
+# An id not in the list behaves exactly as shipped; an empty list = fully shipped oaths.
+const MOD_OATH_NULL: = ["kyrie", "wounds"]
+
+
+static func mod_oath_null(id: String) -> bool:
+	return MOD_OATH_NULL.has(id)
 
 
 const PIXEL_SIZE: = 0.027

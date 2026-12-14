@@ -4,9 +4,11 @@ The ordered todo list. Completed steps do not belong here — they go to `CHANGE
 taught something, to the right `work/60_patches/docs/*.md` file as a new § (+ a row in `PATCH_SYSTEM.md`).
 Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v43 on 0.3.7.3 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v44 on 0.3.7.3 *(human — `./play.sh`, no args after `--`)*
 
-**v43 (`27277ca0b4814fc6…`) IS installed** on official 0.3.7.3 — everything below (v42 focus, v39 buckets, v40 script) rides in it. New in v43: `MOD_KARMA_ALTAR_EVERY_MAX` (§46) — in a normal (non-tower, non-raid) run the Baldur/Hel altar should now appear at ≈ 3:00 and then every **150 s flat** (5:30, 8:00, 10:30 …): 11 per 30 min vs ~9.5 before, the pair still an even coin.
+**v44 (`486782200a63606d…`) IS installed** on official 0.3.7.3 — everything below (v43 karma cadence, v42 focus, v39 buckets, v40 script) rides in it. New in v44: `MOD_OATH_NULL` (§47) — swear **Kyrie Eleison** and/or **Heridas abiertas** (Open Wounds) at any rank: mobs should spawn with **no Kyrie barrier** (no "Kyrie" numbers, no blue tint, hits are never absorbed) and healing should be **un-cut by the oath** — the Character sheet's "Curación recibida" reads 100% outside Hell and 75% at Hell ≥ 2 (that 75 % is the shipped Hell penalty, not the oath), and the heal-per-second cap only appears from Hell ≥ 2. The points still pay: the run line "Juramento <pts>", the zeny/materials/XP/score bonuses all count both oaths as sworn.
+
+**v43 (`27277ca0b4814fc6…`) was installed** on official 0.3.7.3 — everything below (v42 focus, v39 buckets, v40 script) rides in it. New in v43: `MOD_KARMA_ALTAR_EVERY_MAX` (§46) — in a normal (non-tower, non-raid) run the Baldur/Hel altar should now appear at ≈ 3:00 and then every **150 s flat** (5:30, 8:00, 10:30 …): 11 per 30 min vs ~9.5 before, the pair still an even coin.
 
 **v42 (`3a62b073ffc76832…`) was installed** on official 0.3.7.3 — everything below (v39 buckets, v40 script, v41 knob-section restructure) rides in it. New in v42: `MOD_FOCUS_AT_PLAYER` (§45) — on a Clown/Gypsy with a song, the focus disc appears under the feet and follows while running; every rhythm bis should flash "¡Perfecto!" and the ♪ badge should climb to 8 / ×2.20 and hold, with the ~2-beat blank rest every 4 full cycles still there (that is shipped, not a bug).
 

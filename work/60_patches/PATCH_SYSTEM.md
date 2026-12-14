@@ -111,6 +111,10 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §46.1 | The shipped mechanic (verified on the pristine 0.3.7.3 decompile) | [docs/mod-designs-v43-karma-cadence.md#461-the-shipped-mechanic-verified-on-the-pristine-0373-decompile] |
 | §46.2 | The knob — one const, one rewritten shipped line | [docs/mod-designs-v43-karma-cadence.md#462-the-knob--one-const-one-rewritten-shipped-line] |
 | §46.3 | Verification and retune | [docs/mod-designs-v43-karma-cadence.md#463-verification-and-retune] |
+| §47 | mod v44 — MOD_OATH_NULL: kyrie + open-wounds oaths pay their points but throw nothing (built + installed `486782200a63606d…`) | [docs/mod-designs-v44-oath-null.md#47--mod-v44--mod_oath_null-kyrie--open-wounds-oaths-pay-their-points-but-throw-nothing-built--installed-486782200a63606d] |
+| §47.1 | The shipped mechanics (verified on the pristine 0.3.7.3 decompile) | [docs/mod-designs-v44-oath-null.md#471-the-shipped-mechanics-verified-on-the-pristine-0373-decompile] |
+| §47.2 | The knob — one const + helper, five inserted lines, zero rewritten shipped lines | [docs/mod-designs-v44-oath-null.md#472-the-knob--one-const--helper-five-inserted-lines-zero-rewritten-shipped-lines] |
+| §47.3 | Verification and retune | [docs/mod-designs-v44-oath-null.md#473-verification-and-retune] |
 | §39.1 | The shipped distance in units the player actually feels | [docs/mod-designs-v33-altar-distance.md#381-the-shipped-distance-in-units-the-player-actually-feels] |
 | §39.2 | Why "very close" does not mean "on me": the channel maths | [docs/mod-designs-v33-altar-distance.md#382-why-very-close-does-not-mean-on-me-the-channel-maths] |
 | §39.3 | The knob — three consts, two rewritten lines, one new function | [docs/mod-designs-v33-altar-distance.md#383-the-knob--three-consts-two-rewritten-lines-one-new-function] |
@@ -139,7 +143,7 @@ the `§` row here.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
   §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40) · v34→v35 (§41)
-  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44) · v40→v41→v42 (§45, v41 = the knob-section restructure, no §) · v42→v43 (§46).
+  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44) · v40→v41→v42 (§45, v41 = the knob-section restructure, no §) · v42→v43 (§46) · v43→v44 (§47).
   Play-test debt follows that chain.
   v29/v30 (§35/§36) and v31 (§37) were built and reverted (2026-12); the § numbers are never reused, so §35–§37 are permanent gaps.
   The §35–§37 pointers inside the §38/§39 text dangle by design.

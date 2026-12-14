@@ -22404,10 +22404,16 @@ func _hell_setup() -> void :
 	var h: = GameData.hell_level(danger)
 
 	player.heal_mult = (GameData.HELL_HEAL if h >= 2 else 1.0) * GameData.oath_value("wounds", oath("wounds"))
+	# [MOD v44] MOD_OATH_NULL (KNOB SECTION H): keep the shipped Hell cut, drop only the wounds term
+	if GameData.mod_oath_null("wounds"):
+		player.heal_mult = GameData.HELL_HEAL if h >= 2 else 1.0
 
 
 	var cap: = GameData.HELL_HEAL_CAP if h >= 2 else 0.0
 	var wr: = oath("wounds")
+	# [MOD v44] and the same for the wounds heal-per-second cap
+	if GameData.mod_oath_null("wounds"):
+		wr = 0
 	if wr > 0:
 		var wc: = float(GameData.WOUNDS_CAP[mini(wr, GameData.WOUNDS_CAP.size()) - 1])
 		cap = wc if cap <= 0.0 else minf(cap, wc)

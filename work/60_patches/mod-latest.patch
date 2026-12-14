@@ -1,8 +1,8 @@
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
-index 88f5175..1924c7b 100644
+index 88f5175..0cb17db 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
-@@ -1,6 +1,485 @@
+@@ -1,6 +1,510 @@
  extends Node
  
  
@@ -59,6 +59,9 @@ index 88f5175..1924c7b 100644
 +#   G. rhythm QoL
 +#        MOD_FOCUS_AT_PLAYER                the Clown/Gypsy focus circle rides on the character
 +#                                           (core/encore.gd place_focus + ui/metronome_hud.gd _process, §45)
++#   H. oaths
++#        MOD_OATH_NULL                      sworn-but-silent combat effects - points still paid
++#                                           (core/oaths.gd on_spawn + core/main.gd _hell_setup, §47)
 +# ==========================================================================================================
 +# ----------------------------------------------------------------------------------------------------------
 +# [MOD] A. DROP RATES - gacha mix, unique + legendary base rates, MVP cards, Morroc, power drops
@@ -485,10 +488,32 @@ index 88f5175..1924c7b 100644
 +# beats miss exactly as shipped), and tap mode (rhythm_tap) never enters these functions. false = the
 +# shipped near-random spot back verbatim. Analysis: PATCH_SYSTEM §45.
 +const MOD_FOCUS_AT_PLAYER: = true
++
++# ----------------------------------------------------------------------------------------------------------
++# [MOD] H. OATHS - swear for the points, skip the combat effect
++# ----------------------------------------------------------------------------------------------------------
++
++# [MOD v44] MOD_OATH_NULL: oath ids whose COMBAT effect is nullified while the oath stays sworn. The
++# reward side is untouched: the ranks can still be checked in the oath menu, GameData.oath_points()
++# counts them, and everything that pays off the points (oath_zeny, Oaths.score_mult, the danger board)
++# sees the full total - a nulled oath pays its bonus and throws nothing. Each effect is switched off
++# at the single site where it touches the battle:
++#   "kyrie"  - the enemy shield roll in Oaths.on_spawn (oaths.gd, rank read as 0): mobs spawn without
++#              the 30% Kyrie barrier. Bosses never had it; the player's own Kyrie Eleison defensive
++#              skill is NOT this oath and is untouched.
++#   "wounds" - the healing cut + heal-per-second cap in World._hell_setup (main.gd): heal_mult keeps
++#              the shipped Hell penalty (HELL_HEAL/HELL_HEAL_CAP at hell >= 2) and loses only the
++#              x0.8/x0.65 and the WOUNDS_CAP term.
++# An id not in the list behaves exactly as shipped; an empty list = fully shipped oaths.
++const MOD_OATH_NULL: = ["kyrie", "wounds"]
++
++
++static func mod_oath_null(id: String) -> bool:
++	return MOD_OATH_NULL.has(id)
  
  
  const PIXEL_SIZE: = 0.027
-@@ -2484,9 +2963,10 @@ const COSMETIC_RARITY: = {
+@@ -2484,9 +2988,10 @@ const COSMETIC_RARITY: = {
  
  
  
@@ -500,7 +525,7 @@ index 88f5175..1924c7b 100644
  
  
  
-@@ -9275,6 +9755,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
+@@ -9275,6 +9780,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
  
  static func grade_chance(g: int, pity: int) -> float:
  	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
@@ -510,7 +535,7 @@ index 88f5175..1924c7b 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -11366,12 +11849,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
+@@ -11366,12 +11874,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
  
  
  const LEGEND_SOUL_PRICE: = 10
@@ -527,7 +552,7 @@ index 88f5175..1924c7b 100644
  const UNIQUE_HELL_MULT: = 2.0
  
  
-@@ -12067,9 +12551,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
+@@ -12067,9 +12576,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
  
  
  
@@ -915,7 +940,7 @@ index 16be005..40d50c7 100644
  	for i in 6:
  		var c: = world.map.find_point_around(p.position, GameData.FOCUS_NEAR, GameData.FOCUS_FAR)
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd b/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
-index 56c4e01..2a0eb81 100644
+index 56c4e01..3b82711 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
 @@ -280,6 +280,28 @@ var blood_chained: bool:
@@ -927,7 +952,7 @@ index 56c4e01..2a0eb81 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v43 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 stagger_quiet=1 focus_circle=on_me karma_altar=150"
++const MOD_TAG: = "mod-v44 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 stagger_quiet=1 focus_circle=on_me karma_altar=150 oath_null=[kyrie,wounds]"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -1085,7 +1110,7 @@ index 029590e..6a32847 100644
  
  
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/main.gd b/work/60_patches/effective_0.3.7.3/scripts/core/main.gd
-index 2eff265..ce422e4 100644
+index 2eff265..0720a65 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/main.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/core/main.gd
 @@ -342,6 +342,17 @@ func drop_rate(h: Player) -> float:
@@ -1480,6 +1505,23 @@ index 2eff265..ce422e4 100644
  
  
  
+@@ -22189,10 +22404,16 @@ func _hell_setup() -> void :
+ 	var h: = GameData.hell_level(danger)
+ 
+ 	player.heal_mult = (GameData.HELL_HEAL if h >= 2 else 1.0) * GameData.oath_value("wounds", oath("wounds"))
++	# [MOD v44] MOD_OATH_NULL (KNOB SECTION H): keep the shipped Hell cut, drop only the wounds term
++	if GameData.mod_oath_null("wounds"):
++		player.heal_mult = GameData.HELL_HEAL if h >= 2 else 1.0
+ 
+ 
+ 	var cap: = GameData.HELL_HEAL_CAP if h >= 2 else 0.0
+ 	var wr: = oath("wounds")
++	# [MOD v44] and the same for the wounds heal-per-second cap
++	if GameData.mod_oath_null("wounds"):
++		wr = 0
+ 	if wr > 0:
+ 		var wc: = float(GameData.WOUNDS_CAP[mini(wr, GameData.WOUNDS_CAP.size()) - 1])
+ 		cap = wc if cap <= 0.0 else minf(cap, wc)
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd b/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd
 index c73badb..5063718 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd
@@ -1502,8 +1544,22 @@ index c73badb..5063718 100644
  			_planned_at = world.time
  	if world.time < _planned_at:
  		return
+diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd b/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd
+index a4c029f..0fd8e09 100644
+--- a/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd
++++ b/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd
+@@ -46,6 +46,9 @@ func on_spawn(w: World, e: Enemy) -> void :
+ 		e.max_hp *= GameData.oath_value("tough", hr)
+ 		e.hp = e.max_hp
+ 	var kr: = w.oath("kyrie")
++	# [MOD v44] MOD_OATH_NULL (KNOB SECTION H): the rank is still sworn and still paid, no shield spawns
++	if GameData.mod_oath_null("kyrie"):
++		kr = 0
+ 	if kr > 0 and not e.is_boss and e.prop == "" and not bool(e.def.get("elite", false))\
+ 	and not bool(e.def.get("dummy", false)) and e.special != "runner" and e.id != str(GameData.RUNNER.mob)\
+ 	and randf() < GameData.oath_value("kyrie", kr, 0.0):
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/player.gd b/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
-index 69bd199..e4e5e77 100644
+index 69bd199..fc3f18c 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -1543,7 +1599,7 @@ index 69bd199..e4e5e77 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v43 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9 focus_circle=on_me karma_altar=150"
++const MOD_TAG: = "mod-v44 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9 focus_circle=on_me karma_altar=150 oath_null=[kyrie,wounds]"
 +
  
  signal leveled_up
