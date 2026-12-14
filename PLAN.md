@@ -4,9 +4,11 @@ The ordered todo list. Completed steps do not belong here — they go to `CHANGE
 taught something, to the right `work/60_patches/docs/*.md` file as a new § (+ a row in `PATCH_SYSTEM.md`).
 Procedure lives in `AGENTS.md`.
 
-## 1. Play-test mod v40 on 0.3.6.1 *(human — `./play.sh`, no args after `--`)*
+## 1. Play-test mod v43 on 0.3.7.3 *(human — `./play.sh`, no args after `--`)*
 
-**v42 (`3a62b073ffc76832…`) IS installed** on official 0.3.7.3 — everything below (v39 buckets, v40 script, v41 knob-section restructure) rides in it. New in v42: `MOD_FOCUS_AT_PLAYER` (§45) — on a Clown/Gypsy with a song, the focus disc appears under the feet and follows while running; every rhythm bis should flash "¡Perfecto!" and the ♪ badge should climb to 8 / ×2.20 and hold, with the ~2-beat blank rest every 4 full cycles still there (that is shipped, not a bug).
+**v43 (`27277ca0b4814fc6…`) IS installed** on official 0.3.7.3 — everything below (v42 focus, v39 buckets, v40 script) rides in it. New in v43: `MOD_KARMA_ALTAR_EVERY_MAX` (§46) — in a normal (non-tower, non-raid) run the Baldur/Hel altar should now appear at ≈ 3:00 and then every **150 s flat** (5:30, 8:00, 10:30 …): 11 per 30 min vs ~9.5 before, the pair still an even coin.
+
+**v42 (`3a62b073ffc76832…`) was installed** on official 0.3.7.3 — everything below (v39 buckets, v40 script, v41 knob-section restructure) rides in it. New in v42: `MOD_FOCUS_AT_PLAYER` (§45) — on a Clown/Gypsy with a song, the focus disc appears under the feet and follows while running; every rhythm bis should flash "¡Perfecto!" and the ♪ badge should climb to 8 / ×2.20 and hold, with the ~2-beat blank rest every 4 full cycles still there (that is shipped, not a bug).
 
 **v41 (`8e9cd018186796b1…`) was installed on 0.3.6.1 and carried through the 0.3.7.2/0.3.7.3 auto-ports**: every `game_data.gd` knob lives in one [MOD] KNOB SECTION at the top of the file — zero value changes, and the `game_data.gd:NNNN` references in this section predate it (knob names unchanged — grep for them).
 

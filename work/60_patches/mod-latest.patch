@@ -1,8 +1,8 @@
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
-index 88f5175..2e0b925 100644
+index 88f5175..1924c7b 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
-@@ -1,6 +1,474 @@
+@@ -1,6 +1,485 @@
  extends Node
  
  
@@ -41,6 +41,7 @@ index 88f5175..2e0b925 100644
 +#        MOD_ALTAR_SCRIPTED                 the scripted opening order (altars.gd spawn(), v40)
 +#        MOD_ALTAR_SPAWN_CROWD_AT / _STACK_AT     spawn-increasing altars drop out when the map is full
 +#        MOD_KARMA_BALDUR                   baldur-vs-hel karma coin (karma.gd)
++#        MOD_KARMA_ALTAR_EVERY_MAX          ceiling on the karma altar gap; 150 = always the shipped low
 +#        mod_altar_* helpers                the same functions the probe + headless sims call
 +#                                           (work/logs/altar_odds/mk_probe.py lifts this group verbatim)
 +#   C. grade
@@ -381,6 +382,16 @@ index 88f5175..2e0b925 100644
 +# -15% max HP buys twice the damage Valhalla does, and the play-test reads Baldur as the weaker prize. v39
 +# takes the knob back to an even 0.5 - still half the karma altars, no longer three out of four.
 +const MOD_KARMA_BALDUR: = 0.5
++# [MOD] v43 ceiling on the karma altar gap. The pristine scheduler (karma.gd tick) re-rolls the next gap
++# as randf_range(KARMA_ALTAR_EVERY[0], KARMA_ALTAR_EVERY[1]) = 150..210 s, mean 180 - ~9.5 Baldur/Hel per
++# 30 min battle (first still lands at ~t=180 s: the counter arms at KARMA_ALTAR_FROM=90 and starts from 90).
++# The knob caps only the TOP of that roll, so 150 pins every gap to the shipped low: 11 per 30 min at the
++# 1800 s horizon (+16 %). Cadence only - the de-dup, the Baldur/Hel coin and the spawn ring are untouched;
++# the karma demons have their own timer (KARMA_DEMON_EVERY), deliberately not moved here.
++# Stock behaviour returns at any value >= KARMA_ALTAR_EVERY[1]; the minf() keeps a dev widening of the
++# shipped range effective on the LOW side (if the dev raises the floor above this cap the roll just narrows
++# to it, Godot randf_range() does not care which bound is bigger).
++const MOD_KARMA_ALTAR_EVERY_MAX: = 150.0
 +
 +
 +# ----------------------------------------------------------------------------------------------------------
@@ -477,7 +488,7 @@ index 88f5175..2e0b925 100644
  
  
  const PIXEL_SIZE: = 0.027
-@@ -2484,9 +2952,10 @@ const COSMETIC_RARITY: = {
+@@ -2484,9 +2963,10 @@ const COSMETIC_RARITY: = {
  
  
  
@@ -489,7 +500,7 @@ index 88f5175..2e0b925 100644
  
  
  
-@@ -9275,6 +9744,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
+@@ -9275,6 +9755,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
  
  static func grade_chance(g: int, pity: int) -> float:
  	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
@@ -499,7 +510,7 @@ index 88f5175..2e0b925 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -11366,12 +11838,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
+@@ -11366,12 +11849,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
  
  
  const LEGEND_SOUL_PRICE: = 10
@@ -516,7 +527,7 @@ index 88f5175..2e0b925 100644
  const UNIQUE_HELL_MULT: = 2.0
  
  
-@@ -12067,9 +12540,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
+@@ -12067,9 +12551,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
  
  
  
@@ -904,7 +915,7 @@ index 16be005..40d50c7 100644
  	for i in 6:
  		var c: = world.map.find_point_around(p.position, GameData.FOCUS_NEAR, GameData.FOCUS_FAR)
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd b/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
-index 56c4e01..50b66c7 100644
+index 56c4e01..2a0eb81 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
 @@ -280,6 +280,28 @@ var blood_chained: bool:
@@ -916,7 +927,7 @@ index 56c4e01..50b66c7 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v40 on 0.3.6.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 stagger_quiet=1 focus_circle=on_me"
++const MOD_TAG: = "mod-v43 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 stagger_quiet=1 focus_circle=on_me karma_altar=150"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -1058,12 +1069,15 @@ index 5bb3531..67c0b8f 100644
  	if first:
  		pool.erase("star")
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd b/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd
-index 029590e..9776f3a 100644
+index 029590e..6a32847 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd
-@@ -165,7 +165,7 @@ func tick(delta: float, pace: float) -> void :
+@@ -163,9 +163,9 @@ func tick(delta: float, pace: float) -> void :
+ 	if world.time >= GameData.KARMA_ALTAR_FROM:
+ 		_altar_t -= delta * pace
  		if _altar_t <= 0.0:
- 			_altar_t = randf_range(GameData.KARMA_ALTAR_EVERY[0], GameData.KARMA_ALTAR_EVERY[1])
+-			_altar_t = randf_range(GameData.KARMA_ALTAR_EVERY[0], GameData.KARMA_ALTAR_EVERY[1])
++			_altar_t = randf_range(GameData.KARMA_ALTAR_EVERY[0], minf(GameData.KARMA_ALTAR_EVERY[1], GameData.MOD_KARMA_ALTAR_EVERY_MAX))
  			if not world.altars.waiting.any( func(a): return GameData.ALTARS[a.id].has("karma")):
 -				world.altars.spawn(["baldur", "hel"].pick_random())
 +				world.altars.spawn("baldur" if randf() < GameData.MOD_KARMA_BALDUR else "hel")
@@ -1489,7 +1503,7 @@ index c73badb..5063718 100644
  	if world.time < _planned_at:
  		return
 diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/player.gd b/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
-index 69bd199..28e585d 100644
+index 69bd199..e4e5e77 100644
 --- a/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -1529,7 +1543,7 @@ index 69bd199..28e585d 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v40 on 0.3.6.1 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9 focus_circle=on_me"
++const MOD_TAG: = "mod-v43 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9 focus_circle=on_me karma_altar=150"
 +
  
  signal leveled_up

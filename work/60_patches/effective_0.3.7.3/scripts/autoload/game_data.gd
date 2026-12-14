@@ -36,6 +36,7 @@ extends Node
 #        MOD_ALTAR_SCRIPTED                 the scripted opening order (altars.gd spawn(), v40)
 #        MOD_ALTAR_SPAWN_CROWD_AT / _STACK_AT     spawn-increasing altars drop out when the map is full
 #        MOD_KARMA_BALDUR                   baldur-vs-hel karma coin (karma.gd)
+#        MOD_KARMA_ALTAR_EVERY_MAX          ceiling on the karma altar gap; 150 = always the shipped low
 #        mod_altar_* helpers                the same functions the probe + headless sims call
 #                                           (work/logs/altar_odds/mk_probe.py lifts this group verbatim)
 #   C. grade
@@ -376,6 +377,16 @@ const MOD_ALTAR_SPAWN_STACK_AT: = 0.9
 # -15% max HP buys twice the damage Valhalla does, and the play-test reads Baldur as the weaker prize. v39
 # takes the knob back to an even 0.5 - still half the karma altars, no longer three out of four.
 const MOD_KARMA_BALDUR: = 0.5
+# [MOD] v43 ceiling on the karma altar gap. The pristine scheduler (karma.gd tick) re-rolls the next gap
+# as randf_range(KARMA_ALTAR_EVERY[0], KARMA_ALTAR_EVERY[1]) = 150..210 s, mean 180 - ~9.5 Baldur/Hel per
+# 30 min battle (first still lands at ~t=180 s: the counter arms at KARMA_ALTAR_FROM=90 and starts from 90).
+# The knob caps only the TOP of that roll, so 150 pins every gap to the shipped low: 11 per 30 min at the
+# 1800 s horizon (+16 %). Cadence only - the de-dup, the Baldur/Hel coin and the spawn ring are untouched;
+# the karma demons have their own timer (KARMA_DEMON_EVERY), deliberately not moved here.
+# Stock behaviour returns at any value >= KARMA_ALTAR_EVERY[1]; the minf() keeps a dev widening of the
+# shipped range effective on the LOW side (if the dev raises the floor above this cap the roll just narrows
+# to it, Godot randf_range() does not care which bound is bigger).
+const MOD_KARMA_ALTAR_EVERY_MAX: = 150.0
 
 
 # ----------------------------------------------------------------------------------------------------------
