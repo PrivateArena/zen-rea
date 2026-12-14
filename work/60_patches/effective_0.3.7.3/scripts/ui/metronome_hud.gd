@@ -331,6 +331,10 @@ func _process(delta: float) -> void :
 			if _focus_seen >= 0:
 				_burst_at(_root.global_position, p.focus_hit == 1)
 			_focus_seen = p.focus_n
+		# [MOD] G (MOD_FOCUS_AT_PLAYER): the disc rides on the character - re-anchor every frame so
+		# place_focus's position (the previous bis, up to a sprint away by now) never decides the grade (§45)
+		if GameData.MOD_FOCUS_AT_PLAYER and p.focus_at != Vector3.INF:
+			p.focus_at = p.position
 		if p.focus_at != Vector3.INF:
 			_root.global_position = p.focus_at + Vector3(0, FOCUS_LIFT, 0)
 		else:

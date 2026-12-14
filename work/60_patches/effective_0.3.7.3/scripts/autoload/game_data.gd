@@ -50,6 +50,9 @@ extends Node
 #                                           re-award (save.gd wings_of_class, ui/menus.gd, §28)
 #   F. kafra
 #        MOD_KAFRA_KEEP                     the fixed walk-offer whitelist (kafra_walk.gd offer(), §34)
+#   G. rhythm QoL
+#        MOD_FOCUS_AT_PLAYER                the Clown/Gypsy focus circle rides on the character
+#                                           (core/encore.gd place_focus + ui/metronome_hud.gd _process, §45)
 # ==========================================================================================================
 # ----------------------------------------------------------------------------------------------------------
 # [MOD] A. DROP RATES - gacha mix, unique + legendary base rates, MVP cards, Morroc, power drops
@@ -450,6 +453,22 @@ const MOD_WINGS_REAWARD: = true
 # in KAFRA_WALK.pool untouched, because mvp_raid.gd:1153 indexes them for its own HUD text; they only stop
 # being offered. Empty list = shipped behaviour back verbatim. Analysis: PATCH_SYSTEM §34.
 const MOD_KAFRA_KEEP: = ["emperium", "ymir", "sweep", "star"]
+
+# ----------------------------------------------------------------------------------------------------------
+# [MOD] G. RHYTHM QoL - the focus circle rides on the character
+# ----------------------------------------------------------------------------------------------------------
+
+# [MOD v42] The Archer-line rhythm job (job2 id "clown", Clown/Gypsy) builds RHYTHM_DMG 0.15 per kept beat
+# up to RHYTHM_MAX 8 = 2.20x by stepping a focus circle that place_focus() drops 3-5 m away
+# (FOCUS_NEAR/FOCUS_FAR, an 1.7 m grading disc FOCUS_RADIUS+FOCUS_EDGE). MOD_FOCUS_AT_PLAYER puts the
+# circle ON the character instead: encore.gd place_focus() anchors it at p.position, and metronome_hud
+# _process() (the only per-frame path guaranteed for the local player on host AND client - encore.tick
+# needs a second hero) re-anchors it every frame, so in_focus() cannot fail while a circle is up. The
+# cadence is untouched - rhythm still builds one step per rhythm bis, the FOCUS_RUN=4 / FOCUS_REST=2
+# full-rhythm rest still blanks the circle for two beats (during the rest nothing is anchored and the
+# beats miss exactly as shipped), and tap mode (rhythm_tap) never enters these functions. false = the
+# shipped near-random spot back verbatim. Analysis: PATCH_SYSTEM §45.
+const MOD_FOCUS_AT_PLAYER: = true
 
 
 const PIXEL_SIZE: = 0.027

@@ -102,6 +102,11 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §44.2 | Deliberate semantics | [docs/mod-designs-v40-altar-scripted.md#442-deliberate-semantics] |
 | §44.3 | Verification | [docs/mod-designs-v40-altar-scripted.md#443-verification] |
 | §44.4 | How to retune | [docs/mod-designs-v40-altar-scripted.md#444-how-to-retune] |
+| §45 | mod v42 — MOD_FOCUS_AT_PLAYER: the rhythm focus circle rides on the character (built + installed `3a62b073ffc76832…`) | [docs/mod-designs-v42-focus-circle.md#45-mod-v42--mod_focus_at_player-the-rhythm-focus-circle-rides-on-the-character-built--installed-3a62b073ffc76832] |
+| §45.1 | What is shipped (0.3.7.3, focus mode) | [docs/mod-designs-v42-focus-circle.md#451-what-is-shipped-0373-focus-mode] |
+| §45.2 | The knob — one const, two insertions, zero rewritten shipped lines | [docs/mod-designs-v42-focus-circle.md#452-the-knob--one-const-two-insertions-zero-rewritten-shipped-lines] |
+| §45.3 | Deliberate semantics | [docs/mod-designs-v42-focus-circle.md#453-deliberate-semantics] |
+| §45.4 | Verification and retune | [docs/mod-designs-v42-focus-circle.md#454-verification-and-retune] |
 | §39.1 | The shipped distance in units the player actually feels | [docs/mod-designs-v33-altar-distance.md#381-the-shipped-distance-in-units-the-player-actually-feels] |
 | §39.2 | Why "very close" does not mean "on me": the channel maths | [docs/mod-designs-v33-altar-distance.md#382-why-very-close-does-not-mean-on-me-the-channel-maths] |
 | §39.3 | The knob — three consts, two rewritten lines, one new function | [docs/mod-designs-v33-altar-distance.md#383-the-knob--three-consts-two-rewritten-lines-one-new-function] |
@@ -130,7 +135,7 @@ the `§` row here.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
   §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40) · v34→v35 (§41)
-  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44).
+  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44) · v40→v41→v42 (§45, v41 = the knob-section restructure, no §).
   Play-test debt follows that chain.
   v29/v30 (§35/§36) and v31 (§37) were built and reverted (2026-12); the § numbers are never reused, so §35–§37 are permanent gaps.
   The §35–§37 pointers inside the §38/§39 text dangle by design.
