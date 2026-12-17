@@ -280,6 +280,10 @@ static func _keep_focus(world: World, p: Player) -> void :
 
 
 static func place_focus(world: World, p: Player) -> void :
+	# [MOD] G (MOD_FOCUS_AT_PLAYER, game_data KNOB SECTION): the circle sits on the character, not near it (§45)
+	if GameData.MOD_FOCUS_AT_PLAYER:
+		p.focus_at = p.position
+		return
 	var at: = Vector3.INF
 	for i in 6:
 		var c: = world.map.find_point_around(p.position, GameData.FOCUS_NEAR, GameData.FOCUS_FAR)

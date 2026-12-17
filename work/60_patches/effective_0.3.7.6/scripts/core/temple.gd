@@ -416,7 +416,13 @@ static func altar_every(t: = -1) -> Array:
 
 
 static func weight(id: String, pr: Dictionary, t: int, fit: = {}, recent: Array = []) -> float:
-	var w: = float(GameData.ALTARS[id].get("w", 1.0)) * float(fit.get(id, 1.0))
+	# [MOD v39] GameData.mod_altar_weight(): the base comes from the bucket tables GameData.MOD_ALTAR_TIER +
+	# MOD_ALTAR_TIER_W instead of the shipped "w", and falls back to ALTARS[id]["w"] for any id no bucket lists
+	# (so a god a future patch adds still rolls at the developer's frequency - the stale MOD_ALTAR_W map of
+	# v11-v38 is what taught us that; see game_data.gd). Everything the dev added on top stays: x fit
+	# (0.45-1.9 by build), x the mark-based repeat K (PREFER/FAVOR/plain ALTAR_REPEAT_K), x ALTAR_LAST_K, x the
+	# kind bonus (kind_w) - the mark lines below are the dev's.
+	var w: = float(GameData.mod_altar_weight(id)) * float(fit.get(id, 1.0))
 	var mark: = str(pr.get(id, ""))
 
 

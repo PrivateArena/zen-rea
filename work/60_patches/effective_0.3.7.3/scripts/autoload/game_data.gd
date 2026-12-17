@@ -218,8 +218,8 @@ const MOD_ALTAR_MIN: = 4.0
 # below already pull them (with thor and freyr) out of the roll once the map is full or the spawn stack is
 # deep. baldur is not in this pool at all - it comes from the karma timer, and its nerf is MOD_KARMA_BALDUR.
 const MOD_ALTAR_TIER: = {
-	"good": ["emperium", "loki", "valkyrie", "ullr"],
-	"mid": ["yggdrasil"],
+	"good": ["emperium", "valkyrie"],
+	"mid": ["yggdrasil", "loki", "ullr"],
 	"bad": ["freyja", "niflheim", "thor", "eir", "skadi", "freyr", "vidarr", "odin"],
 }
 # [MOD v39] the weight of ONE altar of that bucket - a ratio on the FIRST roll of the battle, not a percent.
@@ -260,7 +260,7 @@ const MOD_ALTAR_BAD_TIER: = "bad"
 # and mod_altar_problems() names it in user://mod_probe_altar_odds.txt at every battle start. Forced spawns
 # (karma's baldur/hel coin, net clients replaying the host's roll, the debug menu) never pass the roll site,
 # so they are never scripted; in coop the HOST scripts and clients replay it, order intact.
-const MOD_ALTAR_SCRIPTED: = ["thor", "thor", "thor", "emperium", "emperium", "emperium", "loki"]
+const MOD_ALTAR_SCRIPTED: = ["thor", "thor", "thor", "emperium", "emperium", "emperium", "loki", "odin"]
 
 
 # [MOD v39] which bucket an id is in ("" when no bucket lists it, and weight() then uses the shipped "w").

@@ -46,6 +46,9 @@ func on_spawn(w: World, e: Enemy) -> void :
 		e.max_hp *= GameData.oath_value("tough", hr)
 		e.hp = e.max_hp
 	var kr: = w.oath("kyrie")
+	# [MOD v44] MOD_OATH_NULL (KNOB SECTION H): the rank is still sworn and still paid, no shield spawns
+	if GameData.mod_oath_null("kyrie"):
+		kr = 0
 	if kr > 0 and not e.is_boss and e.prop == "" and not bool(e.def.get("elite", false))\
 	and not bool(e.def.get("dummy", false)) and e.special != "runner" and e.id != str(GameData.RUNNER.mob)\
 	and randf() < GameData.oath_value("kyrie", kr, 0.0):

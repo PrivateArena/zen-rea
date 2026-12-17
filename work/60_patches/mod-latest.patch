@@ -1,7 +1,7 @@
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
-index 88f5175..0cb17db 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/autoload/game_data.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd
+index 6b99322..c94ac67 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd
 @@ -1,6 +1,510 @@
  extends Node
  
@@ -223,8 +223,8 @@ index 88f5175..0cb17db 100644
 +# below already pull them (with thor and freyr) out of the roll once the map is full or the spawn stack is
 +# deep. baldur is not in this pool at all - it comes from the karma timer, and its nerf is MOD_KARMA_BALDUR.
 +const MOD_ALTAR_TIER: = {
-+	"good": ["emperium", "loki", "valkyrie", "ullr"],
-+	"mid": ["yggdrasil"],
++	"good": ["emperium", "valkyrie", "ullr"],
++	"mid": ["yggdrasil", "loki"],
 +	"bad": ["freyja", "niflheim", "thor", "eir", "skadi", "freyr", "vidarr", "odin"],
 +}
 +# [MOD v39] the weight of ONE altar of that bucket - a ratio on the FIRST roll of the battle, not a percent.
@@ -513,7 +513,7 @@ index 88f5175..0cb17db 100644
  
  
  const PIXEL_SIZE: = 0.027
-@@ -2484,9 +2988,10 @@ const COSMETIC_RARITY: = {
+@@ -2488,9 +2992,10 @@ const COSMETIC_RARITY: = {
  
  
  
@@ -525,7 +525,7 @@ index 88f5175..0cb17db 100644
  
  
  
-@@ -9275,6 +9780,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
+@@ -9518,6 +10023,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
  
  static func grade_chance(g: int, pity: int) -> float:
  	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
@@ -535,7 +535,7 @@ index 88f5175..0cb17db 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -11366,12 +11874,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
+@@ -11614,12 +12122,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
  
  
  const LEGEND_SOUL_PRICE: = 10
@@ -552,7 +552,7 @@ index 88f5175..0cb17db 100644
  const UNIQUE_HELL_MULT: = 2.0
  
  
-@@ -12067,9 +12576,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
+@@ -12315,9 +12824,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
  
  
  
@@ -565,10 +565,10 @@ index 88f5175..0cb17db 100644
  
  
  const SKILL_BURST_RADIUS: = 1.6
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/autoload/save.gd b/work/60_patches/effective_0.3.7.3/scripts/autoload/save.gd
-index f451328..2fd7c0f 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/autoload/save.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/autoload/save.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/autoload/save.gd b/work/60_patches/effective_0.3.7.6/scripts/autoload/save.gd
+index daed3ee..abd96cd 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/autoload/save.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/autoload/save.gd
 @@ -870,10 +870,69 @@ func own_wings(class_id: String) -> Dictionary:
  
  
@@ -689,10 +689,10 @@ index f451328..2fd7c0f 100644
  
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/altars.gd b/work/60_patches/effective_0.3.7.3/scripts/core/altars.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd b/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd
 index 2f5e1da..1f5d6e2 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/altars.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/altars.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd
 @@ -33,6 +33,23 @@ var _prayers: = {}
  var _drawn: Array = []
  
@@ -924,10 +924,10 @@ index 2f5e1da..1f5d6e2 100644
  func _rune_circle(col: Color) -> MeshInstance3D:
  	if _ring_shader == null:
  		_ring_shader = Shader.new()
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/encore.gd b/work/60_patches/effective_0.3.7.3/scripts/core/encore.gd
-index 16be005..40d50c7 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/encore.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/encore.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/encore.gd b/work/60_patches/effective_0.3.7.6/scripts/core/encore.gd
+index f8ab40e..44bdc95 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/encore.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/encore.gd
 @@ -280,6 +280,10 @@ static func _keep_focus(world: World, p: Player) -> void :
  
  
@@ -939,10 +939,10 @@ index 16be005..40d50c7 100644
  	var at: = Vector3.INF
  	for i in 6:
  		var c: = world.map.find_point_around(p.position, GameData.FOCUS_NEAR, GameData.FOCUS_FAR)
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd b/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd b/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd
 index 56c4e01..3b82711 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/enemy.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd
 @@ -280,6 +280,28 @@ var blood_chained: bool:
  var dot_swing_poison: = PackedInt64Array([0, 0, 0, 0])
  var dot_swing_bleed: = PackedInt64Array([0, 0, 0, 0])
@@ -1030,11 +1030,11 @@ index 56c4e01..3b82711 100644
  
  	if is_queued_for_deletion() and _ms >= 0:
  		_store.remove(_ms)
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/equipment.gd b/work/60_patches/effective_0.3.7.3/scripts/core/equipment.gd
-index b35e071..1b40a82 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/equipment.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/equipment.gd
-@@ -616,9 +616,23 @@ func refinable_now() -> Array[String]:
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/equipment.gd b/work/60_patches/effective_0.3.7.6/scripts/core/equipment.gd
+index f79f6da..3088a6c 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/equipment.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/equipment.gd
+@@ -674,9 +674,23 @@ func refinable_now() -> Array[String]:
  	return out
  
  
@@ -1059,10 +1059,10 @@ index b35e071..1b40a82 100644
  
  
  
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/hell_late.gd b/work/60_patches/effective_0.3.7.3/scripts/core/hell_late.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/hell_late.gd b/work/60_patches/effective_0.3.7.6/scripts/core/hell_late.gd
 index 3c3a3fb..b8cf469 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/hell_late.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/hell_late.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/hell_late.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/hell_late.gd
 @@ -362,6 +362,11 @@ func shadow_down(e: Enemy, at: = Vector3.INF) -> void :
  	var card: = str(e.def.get("card", ""))
  	var p: Player = world.player
@@ -1075,10 +1075,10 @@ index 3c3a3fb..b8cf469 100644
  	if GameData.CARDS.has(card) and randf() < GameData.MVP_CARD_CHANCE * GameData.HELL_SHADOW_CARD * drop\
  	* (GameData.PRIDE_CARD if world.pride_on() else 1.0):
  		world._drop_item(at + Vector3(0.6, 0, 0), "card", card)
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/kafra_walk.gd b/work/60_patches/effective_0.3.7.3/scripts/core/kafra_walk.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd b/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd
 index 5bb3531..67c0b8f 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/kafra_walk.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/kafra_walk.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd
 @@ -254,6 +254,13 @@ func offer(first: = false) -> Array:
  		if id == "golden":
  			return world.runner == null or not is_instance_valid(world.runner)
@@ -1093,10 +1093,10 @@ index 5bb3531..67c0b8f 100644
  	pool.shuffle()
  	if first:
  		pool.erase("star")
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd b/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd b/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd
 index 029590e..6a32847 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/karma.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd
 @@ -163,9 +163,9 @@ func tick(delta: float, pace: float) -> void :
  	if world.time >= GameData.KARMA_ALTAR_FROM:
  		_altar_t -= delta * pace
@@ -1109,11 +1109,11 @@ index 029590e..6a32847 100644
  
  
  
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/main.gd b/work/60_patches/effective_0.3.7.3/scripts/core/main.gd
-index 2eff265..0720a65 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/main.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/main.gd
-@@ -342,6 +342,17 @@ func drop_rate(h: Player) -> float:
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/main.gd b/work/60_patches/effective_0.3.7.6/scripts/core/main.gd
+index 132854c..2c48a8b 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/main.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/main.gd
+@@ -351,6 +351,17 @@ func drop_rate(h: Player) -> float:
  
  
  
@@ -1131,7 +1131,7 @@ index 2eff265..0720a65 100644
  func star_crumb_chance(e: Enemy) -> float:
  	if e.def.get("mvp", false):
  		return GameData.STAR_CRUMB_MVP
-@@ -2211,6 +2222,12 @@ func start_run(class_id: String, choose_start: = false) -> void :
+@@ -2228,6 +2239,12 @@ func start_run(class_id: String, choose_start: = false) -> void :
  	card_memory.clear()
  	perf.reset()
  	run_cards.clear()
@@ -1144,7 +1144,7 @@ index 2eff265..0720a65 100644
  	run_stored.clear()
  	run_ymir = 0
  	run_mvps = 0
-@@ -5666,20 +5683,119 @@ func _net_test_host(args: Array) -> bool:
+@@ -5683,20 +5700,119 @@ func _net_test_host(args: Array) -> bool:
  var run_cards: Array = []
  
  
@@ -1265,7 +1265,7 @@ index 2eff265..0720a65 100644
  	if is_new and not menus.auto_pick:
  		_card_window(card_id, true, false)
  	elif is_new:
-@@ -5687,23 +5803,34 @@ func _take_card(card_id: String, at: Vector3) -> void :
+@@ -5704,23 +5820,34 @@ func _take_card(card_id: String, at: Vector3) -> void :
  			tr("Nueva") if slot != "" else tr("Sin ranura: guardada en la bolsa de cartas") if MouseWalk.touch()\
  			else tr("Sin ranura: guardada en la bolsa de cartas (Q)"))
  	else:
@@ -1306,7 +1306,7 @@ index 2eff265..0720a65 100644
  	if not GameData.CARDS.has(card_id):
  		return
  	if net.recording():
-@@ -5711,7 +5838,8 @@ func card_label(at: Vector3, card_id: String) -> void :
+@@ -5728,7 +5855,8 @@ func card_label(at: Vector3, card_id: String) -> void :
  	if not loot_popups():
  		return
  	_quiet_number = true
@@ -1316,7 +1316,7 @@ index 2eff265..0720a65 100644
  	_quiet_number = false
  
  
-@@ -17166,7 +17294,7 @@ func _kill(e: Enemy) -> void :
+@@ -17191,7 +17319,7 @@ func _kill(e: Enemy) -> void :
  		titles.mvp_feats(self)
  
  
@@ -1325,7 +1325,7 @@ index 2eff265..0720a65 100644
  	if crumbs > 0:
  		for i in crumbs:
  			gain_material("star_crumb")
-@@ -17186,7 +17314,7 @@ func _kill(e: Enemy) -> void :
+@@ -17211,7 +17339,7 @@ func _kill(e: Enemy) -> void :
  
  
  		_drop_ore(e.position, _mat_count(GameData.GOLD_PORING_ORES, mats))
@@ -1334,7 +1334,7 @@ index 2eff265..0720a65 100644
  			gain_material("star_crumb")
  			number(e.position + Vector3(0, 2.6, 0), tr("¡Star Crumb!"), GameData.POTENTIAL_TIERS[2].color, true)
  		if not training and randf() < GameData.GOLD_PORING_COIN * drop:
-@@ -17248,6 +17376,13 @@ func _kill(e: Enemy) -> void :
+@@ -17273,6 +17401,13 @@ func _kill(e: Enemy) -> void :
  		card = "" if pool.is_empty() else str(pool.pick_random())
  
  
@@ -1348,7 +1348,7 @@ index 2eff265..0720a65 100644
  	if not boss_card:
  		card_chance /= split
  
-@@ -17428,6 +17563,10 @@ func _found_unique(id: String) -> Dictionary:
+@@ -17453,6 +17588,10 @@ func _found_unique(id: String) -> Dictionary:
  
  
  func _wings_due(h: Player) -> bool:
@@ -1359,7 +1359,7 @@ index 2eff265..0720a65 100644
  	return not (Save.tower_wings() if h == player else h.profile.get("tower_wings", []) as Array).has(h.class_id)
  
  
-@@ -19102,6 +19241,12 @@ func _pop(p: Dictionary, from: Vector3, to: Vector3, height: float) -> void :
+@@ -19127,6 +19266,12 @@ func _pop(p: Dictionary, from: Vector3, to: Vector3, height: float) -> void :
  
  
  var _drop_beams: Array = []
@@ -1372,7 +1372,7 @@ index 2eff265..0720a65 100644
  func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float) -> void :
  
  
-@@ -19109,7 +19254,14 @@ func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float
+@@ -19134,7 +19279,14 @@ func _drop_marker(s: Sprite3D, color: Color, beam_height: float, ground_y: float
  
  	if beam_height > 0.0 and _drop_beams.size() < GameData.DROP_BEAMS_MAX and own_fx_alpha > 0.01:
  		_drop_beams.append(Vfx.beam(s, Vector3(0, ground_y, 0), color, beam_height))
@@ -1387,7 +1387,7 @@ index 2eff265..0720a65 100644
  	var tw: = glow.create_tween().set_loops()
  	tw.tween_property(glow, "modulate:a", 0.2, 0.7).set_trans(Tween.TRANS_SINE)
  	tw.tween_property(glow, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
-@@ -19458,17 +19610,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
+@@ -19483,17 +19635,38 @@ func _drop_specials(e: Enemy, drop: = 1.0, fused: = 1) -> void :
  		_drop_item(e.position + Vector3(0, 0, 0.6), "branch", "dead", "item_dead_branch")
  	if e.def.get("elite", false):
  		if randf() < GameData.POWER_ELITE_CHANCE:
@@ -1431,7 +1431,7 @@ index 2eff265..0720a65 100644
  	_drop_item(at, "power", id, "item_" + id)
  
  
-@@ -19760,7 +19933,7 @@ func _break_prop(e: Enemy) -> void :
+@@ -19785,7 +19958,7 @@ func _break_prop(e: Enemy) -> void :
  	if randf() < float(loot.potion):
  		_drop_item(map.random_point_around(e.position, 0.8), "potion", "")
  	if randf() < float(loot.power):
@@ -1440,7 +1440,7 @@ index 2eff265..0720a65 100644
  	elif randf() < float(loot.branch):
  		_drop_item(map.random_point_around(e.position, 0.8), "branch", "dead", "item_dead_branch")
  
-@@ -20664,7 +20837,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
+@@ -20689,7 +20862,48 @@ func _pet_hit(h: Player, e: Enemy, dmg: float, el: String, tag: String, sk: Dict
  	damage_by = null
  
  
@@ -1489,7 +1489,7 @@ index 2eff265..0720a65 100644
  	var key: = sprite_key if sprite_key != "" else ("item_card" if kind == "card" else "item_potion")
  	var spr: = RoAssets.sprite([key])
  	var s: = Sprite3D.new()
-@@ -21184,11 +21398,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
+@@ -21209,11 +21423,12 @@ func _collect(p: Dictionary, hero: Player = null) -> void :
  		"card":
  
  
@@ -1505,7 +1505,7 @@ index 2eff265..0720a65 100644
  
  
  
-@@ -22189,10 +22404,16 @@ func _hell_setup() -> void :
+@@ -22214,10 +22429,16 @@ func _hell_setup() -> void :
  	var h: = GameData.hell_level(danger)
  
  	player.heal_mult = (GameData.HELL_HEAL if h >= 2 else 1.0) * GameData.oath_value("wounds", oath("wounds"))
@@ -1522,10 +1522,10 @@ index 2eff265..0720a65 100644
  	if wr > 0:
  		var wc: = float(GameData.WOUNDS_CAP[mini(wr, GameData.WOUNDS_CAP.size()) - 1])
  		cap = wc if cap <= 0.0 else minf(cap, wc)
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd b/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/morroc_event.gd b/work/60_patches/effective_0.3.7.6/scripts/core/morroc_event.gd
 index c73badb..5063718 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/morroc_event.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/morroc_event.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/morroc_event.gd
 @@ -268,7 +268,7 @@ func plan() -> void :
  		_planned_at = float(GameData.get_meta("morroc_at"))
  	elif world.autopilot or world.showcase or world.danger < int(data.min_danger):
@@ -1544,10 +1544,10 @@ index c73badb..5063718 100644
  			_planned_at = world.time
  	if world.time < _planned_at:
  		return
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd b/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/oaths.gd b/work/60_patches/effective_0.3.7.6/scripts/core/oaths.gd
 index a4c029f..0fd8e09 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/oaths.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/oaths.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/oaths.gd
 @@ -46,6 +46,9 @@ func on_spawn(w: World, e: Enemy) -> void :
  		e.max_hp *= GameData.oath_value("tough", hr)
  		e.hp = e.max_hp
@@ -1558,10 +1558,10 @@ index a4c029f..0fd8e09 100644
  	if kr > 0 and not e.is_boss and e.prop == "" and not bool(e.def.get("elite", false))\
  	and not bool(e.def.get("dummy", false)) and e.special != "runner" and e.id != str(GameData.RUNNER.mob)\
  	and randf() < GameData.oath_value("kyrie", kr, 0.0):
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/player.gd b/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
-index 69bd199..fc3f18c 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/player.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/player.gd b/work/60_patches/effective_0.3.7.6/scripts/core/player.gd
+index 2f009a7..9c5edb8 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/player.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/player.gd
 @@ -1,6 +1,41 @@
  class_name Player
  extends Node3D
@@ -1604,7 +1604,7 @@ index 69bd199..fc3f18c 100644
  
  signal leveled_up
  signal died
-@@ -3098,6 +3133,21 @@ func add_card(id: String) -> String:
+@@ -3131,6 +3166,21 @@ func add_card(id: String) -> String:
  
  
  
@@ -1626,7 +1626,7 @@ index 69bd199..fc3f18c 100644
  func sell_card(id: String) -> int:
  	if not equipment.card_bag.has(id):
  		return 0
-@@ -7436,6 +7486,29 @@ func _take_damage(amount: float, world: World, from: Enemy = null, pierce: = fal
+@@ -7536,6 +7586,29 @@ func _take_damage(amount: float, world: World, from: Enemy = null, pierce: = fal
  		return
  
  
@@ -1656,7 +1656,7 @@ index 69bd199..fc3f18c 100644
  	if not touch and not hazard and effects.has("hit_shield") and world.clock >= _gryphon_at:
  
  		_gryphon_at = world.clock + GameData.GRYPHON_GUARD_CD
-@@ -11022,6 +11095,7 @@ func unpicked_levels() -> int:
+@@ -11133,6 +11206,7 @@ func unpicked_levels() -> int:
  
  func add_xp(amount: float) -> void :
  	amount *= pace_xp
@@ -1664,7 +1664,7 @@ index 69bd199..fc3f18c 100644
  	xp_gained += amount * xp_mult
  	xp += amount * xp_mult
  	var lv0: = level
-@@ -11207,10 +11281,23 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
+@@ -11318,10 +11392,23 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
  	var w: Array[float] = []
  	for t in table:
  		w.append(float(t.w))
@@ -1692,7 +1692,7 @@ index 69bd199..fc3f18c 100644
  	var total: = 0.0
  	for x in w:
  		total += x
-@@ -11226,6 +11313,19 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
+@@ -11337,6 +11424,19 @@ func _roll_rarity(o: Dictionary, worth: = 1) -> void :
  	if o.kind == "stat":
  		steps = mini(steps, GameData.STAT_HARD_CAP - cur)
  	o["rarity"] = tier
@@ -1712,10 +1712,10 @@ index 69bd199..fc3f18c 100644
  	o["from"] = cur
  	o["level"] = cur + steps
  
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/potential.gd b/work/60_patches/effective_0.3.7.3/scripts/core/potential.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/potential.gd b/work/60_patches/effective_0.3.7.6/scripts/core/potential.gd
 index 56234f6..d2ab977 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/potential.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/potential.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/potential.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/potential.gd
 @@ -10,6 +10,48 @@ extends RefCounted
  
  const LINES: = 3
@@ -1817,10 +1817,10 @@ index 56234f6..d2ab977 100644
  	return up
  
  
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/stagger.gd b/work/60_patches/effective_0.3.7.3/scripts/core/stagger.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/stagger.gd b/work/60_patches/effective_0.3.7.6/scripts/core/stagger.gd
 index 4a3456f..5eefe12 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/stagger.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/stagger.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/stagger.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/stagger.gd
 @@ -32,6 +32,19 @@ const SMITH_STUN: = 1.5
  const SMITH_GROW: = 1.2
  const GOLD: = Color(1.0, 0.85, 0.35)
@@ -1874,10 +1874,10 @@ index 4a3456f..5eefe12 100644
 +	world.shake(0.55)
 +	world.hud.alerts.big(TranslationServer.translate("¡ATURDIDO!"),
 +		TranslationServer.translate("%s pierde el equilibrio: ¡golpea ahora!") % TranslationServer.translate(str(e.def.name)), GOLD)
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/temple.gd b/work/60_patches/effective_0.3.7.3/scripts/core/temple.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/temple.gd b/work/60_patches/effective_0.3.7.6/scripts/core/temple.gd
 index d2743da..283e9d4 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/temple.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/temple.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/temple.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/temple.gd
 @@ -416,7 +416,13 @@ static func altar_every(t: = -1) -> Array:
  
  
@@ -1893,10 +1893,10 @@ index d2743da..283e9d4 100644
  	var mark: = str(pr.get(id, ""))
  
  
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/tower_events.gd b/work/60_patches/effective_0.3.7.3/scripts/core/tower_events.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/tower_events.gd b/work/60_patches/effective_0.3.7.6/scripts/core/tower_events.gd
 index 71c712f..17b1058 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/tower_events.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/tower_events.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/tower_events.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/tower_events.gd
 @@ -40,9 +40,138 @@ func _init(w: World, t: Node) -> void :
  
  
@@ -2115,10 +2115,10 @@ index 71c712f..17b1058 100644
  
  func _wheel_show(id: String) -> void :
  	var e: Dictionary = tower.wheel_entry(id)
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/tower_run.gd b/work/60_patches/effective_0.3.7.3/scripts/core/tower_run.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/tower_run.gd b/work/60_patches/effective_0.3.7.6/scripts/core/tower_run.gd
 index fdb4da7..7b5999c 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/tower_run.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/tower_run.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/tower_run.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/tower_run.gd
 @@ -1,6 +1,12 @@
  class_name TowerRun
  extends Node
@@ -2174,10 +2174,10 @@ index fdb4da7..7b5999c 100644
  	e.speed *= (1.0 + minf(GameData.TOWER_SPEED_MAX, GameData.TOWER_SPEED_STEP * f) + GameData.TOWER_CYCLE_SPEED * cycle_of(floor))\
  	* (1.0 if mvp else float(r.get("speed", 1.0)))
  	if r.has("scale") and not mvp and e.visual is Node3D:
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/core/tower_traps.gd b/work/60_patches/effective_0.3.7.3/scripts/core/tower_traps.gd
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/tower_traps.gd b/work/60_patches/effective_0.3.7.6/scripts/core/tower_traps.gd
 index ddc02ac..0a8aca4 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/core/tower_traps.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/core/tower_traps.gd
+--- a/work/60_patches/effective_0.3.7.6/scripts/core/tower_traps.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/core/tower_traps.gd
 @@ -7,6 +7,16 @@ extends RefCounted
  
  const DODGE_HEAL: = 0.02
@@ -2262,11 +2262,11 @@ index ddc02ac..0a8aca4 100644
  	var dir: = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
  	var length: = 20.0
  	var width: = 2.2
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/ui/menus.gd b/work/60_patches/effective_0.3.7.3/scripts/ui/menus.gd
-index 593cf93..66f0761 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/ui/menus.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/ui/menus.gd
-@@ -24002,7 +24002,7 @@ func show_valkyrie_wings() -> void :
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/ui/menus.gd b/work/60_patches/effective_0.3.7.6/scripts/ui/menus.gd
+index 59ae0a7..5f4c7c0 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/ui/menus.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/ui/menus.gd
+@@ -24365,7 +24365,7 @@ func show_valkyrie_wings() -> void :
  			left.add_child(won_l)
  
  
@@ -2275,7 +2275,7 @@ index 593cf93..66f0761 100644
  		bound_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
  		bound_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  		bound_l.custom_minimum_size.x = 250
-@@ -24112,6 +24112,9 @@ func show_valkyrie_wings() -> void :
+@@ -24475,6 +24475,9 @@ func show_valkyrie_wings() -> void :
  	var purify: = func(n: int):
  		var done: = 0
  		for i in n:
@@ -2285,7 +2285,7 @@ index 593cf93..66f0761 100644
  			if Save.refine_wings(uid_now):
  				done += 1
  		if done == 0:
-@@ -31023,6 +31026,16 @@ func _keep_cost(it: Dictionary) -> int:
+@@ -31389,6 +31392,16 @@ func _keep_cost(it: Dictionary) -> int:
  
  
  
@@ -2302,7 +2302,7 @@ index 593cf93..66f0761 100644
  static func _class_can_use(class_id: String, it: Dictionary) -> bool:
  	var d: = Equipment.item_def(it)
  
-@@ -31055,6 +31068,7 @@ func _loadout_auto_plan(class_id: String, take_others: bool, no_shield: = false)
+@@ -31421,6 +31434,7 @@ func _loadout_auto_plan(class_id: String, take_others: bool, no_shield: = false)
  	var cur_weapon: = str(Save.loadout(class_id).get("weapon", ""))
  	var pool: = Save.storage().filter( func(it): return not (it as Dictionary).is_empty() and _class_can_use(class_id, it)\
  	and not (no_shield and Equipment.item_type(it) == "shield")\
@@ -2310,7 +2310,7 @@ index 593cf93..66f0761 100644
  	and not (class_id == "thief" and GameData.weapon_kind(str(it.get("id", ""))) == "bow" and str(it.uid) != cur_weapon))
  	pool.sort_custom( func(a, b): return Equipment.score(a) > Equipment.score(b))
  	var lo: = {}
-@@ -32073,7 +32087,7 @@ func _store_twins(it: Dictionary) -> Array:
+@@ -32439,7 +32453,7 @@ func _store_twins(it: Dictionary) -> Array:
  			used[str(los[cid][k])] = true
  	var id: = str(it.get("id", ""))
  	var out: = []
@@ -2319,7 +2319,7 @@ index 593cf93..66f0761 100644
  		return out
  	for o in Save.storage():
  		if str(o.get("id", "")) != id or used.has(str(o.get("uid", ""))) or Equipment.is_locked(o):
-@@ -32115,9 +32129,13 @@ func _storage_sell(class_id: String, uid: String) -> void :
+@@ -32481,9 +32495,13 @@ func _storage_sell(class_id: String, uid: String) -> void :
  		return
  
  
@@ -2334,11 +2334,11 @@ index 593cf93..66f0761 100644
  	if Equipment.item_def(it).get("fixed", false):
  		show_loadout(class_id, tr("Tus Puños no se venden: son el arma del Taekwon."), false)
  		return
-diff --git a/work/60_patches/effective_0.3.7.3/scripts/ui/metronome_hud.gd b/work/60_patches/effective_0.3.7.3/scripts/ui/metronome_hud.gd
-index 456d948..f372262 100644
---- a/work/60_patches/effective_0.3.7.3/scripts/ui/metronome_hud.gd
-+++ b/work/60_patches/effective_0.3.7.3/scripts/ui/metronome_hud.gd
-@@ -331,6 +331,10 @@ func _process(delta: float) -> void :
+diff --git a/work/60_patches/effective_0.3.7.6/scripts/ui/metronome_hud.gd b/work/60_patches/effective_0.3.7.6/scripts/ui/metronome_hud.gd
+index 97bcc02..acb7118 100644
+--- a/work/60_patches/effective_0.3.7.6/scripts/ui/metronome_hud.gd
++++ b/work/60_patches/effective_0.3.7.6/scripts/ui/metronome_hud.gd
+@@ -332,6 +332,10 @@ func _process(delta: float) -> void :
  			if _focus_seen >= 0:
  				_burst_at(_root.global_position, p.focus_hit == 1)
  			_focus_seen = p.focus_n
