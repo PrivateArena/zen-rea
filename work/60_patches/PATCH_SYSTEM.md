@@ -121,6 +121,10 @@ section number below, and the table says which file holds it. Nothing here is a 
 | §39.4 | Measured, not guessed: the shipped search replayed on the real stage grids | [docs/mod-designs-v33-altar-distance.md#384-measured-not-guessed-the-shipped-search-replayed-on-the-real-stage-grids] |
 | §39.5 | Deliberately not touched | [docs/mod-designs-v33-altar-distance.md#385-deliberately-not-touched] |
 | §39.6 | Verification | [docs/mod-designs-v33-altar-distance.md#386-verification] |
+| §50 | mod v47 — MOD_ALTAR_EVERY_MIN + MOD_KAFRA_DIST: the altar gap pinned to its low end, the Kafra walk on the altar ring (built + installed `43bd37070c0c0441…`) | [docs/mod-designs-v47-altar-cadence-kafra.md#50--mod-v47-the-altar-gap-pinned-to-its-low-end-and-the-kafra-walk-on-the-altar-ring] |
+| §50.1 | The shipped mechanics (verified on the pristine 0.3.7.6 decompile) | [docs/mod-designs-v47-altar-cadence-kafra.md#501-the-shipped-mechanics-verified-on-the-pristine-0376-decompile] |
+| §50.2 | The knobs — two consts, two insertions, zero rewritten shipped lines | [docs/mod-designs-v47-altar-cadence-kafra.md#502-the-knobs--two-consts-two-insertions-zero-rewritten-shipped-lines] |
+| §50.3 | Verification and retune | [docs/mod-designs-v47-altar-cadence-kafra.md#503-verification-and-retune] |
 
 ## Where a new finding goes
 
@@ -143,7 +147,7 @@ the `§` row here.
 - Mod stack chain (what is inside what): v5→v6 (§13,§14.1) · v13 (§21) · v15→v16 (§22.4) · v16→v17 (§23)
   · v17→v18 (§24) · v18→v19 (§25) · v19→v20 (§26) · v20→v21 (§27.4) · v21→v22 (§28) · v22→v23→v24 (§29.2,
   §29.5) · v24→v25 (§30) · v25→v26 (§32) · v26→v27 (§33) · v27→v28 (§34) · v28→v32 (§38) · v32→v33 (§39) · v33→v34 (§40) · v34→v35 (§41)
-  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44) · v40→v41→v42 (§45, v41 = the knob-section restructure, no §) · v42→v43 (§46) · v43→v44 (§47).
+  · v35→v36→v38 (§42) · v38→v39 (§43) · v39→v40 (§44) · v40→v41→v42 (§45, v41 = the knob-section restructure, no §) · v42→v43 (§46) · v43→v44 (§47) · v44→v45→v46 (bucket retunes; §48/§49 named in the commits, never written up) · v46→v47 (§50).
   Play-test debt follows that chain.
   v29/v30 (§35/§36) and v31 (§37) were built and reverted (2026-12); the § numbers are never reused, so §35–§37 are permanent gaps.
   The §35–§37 pointers inside the §38/§39 text dangle by design.

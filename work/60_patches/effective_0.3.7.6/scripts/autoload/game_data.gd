@@ -35,6 +35,8 @@ extends Node
 #        MOD_ALTAR_BAD_MAX / MOD_ALTAR_BAD_TIER   at most N offers of the guarded bucket per battle
 #        MOD_ALTAR_SCRIPTED                 the scripted opening order (altars.gd spawn(), v40)
 #        MOD_ALTAR_SPAWN_CROWD_AT / _STACK_AT     spawn-increasing altars drop out when the map is full
+#        MOD_ALTAR_EVERY_MIN                altar gap pinned to the LOW end of the live table
+#                                           (altars.gd _next_wait; 60 s normal / 65 s with constancy)
 #        MOD_KARMA_BALDUR                   baldur-vs-hel karma coin (karma.gd)
 #        MOD_KARMA_ALTAR_EVERY_MAX          ceiling on the karma altar gap; 150 = always the shipped low
 #        mod_altar_* helpers                the same functions the probe + headless sims call
@@ -51,6 +53,7 @@ extends Node
 #                                           re-award (save.gd wings_of_class, ui/menus.gd, §28)
 #   F. kafra
 #        MOD_KAFRA_KEEP                     the fixed walk-offer whitelist (kafra_walk.gd offer(), §34)
+#        MOD_KAFRA_DIST                     the ring a walk-in Kafra appears on (kafra_walk.gd _spawn)
 #   G. rhythm QoL
 #        MOD_FOCUS_AT_PLAYER                the Clown/Gypsy focus circle rides on the character
 #                                           (core/encore.gd place_focus + ui/metronome_hud.gd _process, §45)
@@ -371,6 +374,15 @@ const MOD_ALTAR_SPAWN_CROWD_AT: = 0.85
 # The 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive (1-in-4..25), so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir keep rolling - past this stack the fuse/cap zone mints no extra mobs anyway, so the reward altars should take the slot.
 # Read at the roll site in core/altars.gd spawn() beside _crowd_near_cap(); forced spawns (karma/net/debug) bypass the filter.
 const MOD_ALTAR_SPAWN_STACK_AT: = 0.9
+# [MOD] v47 altar cadence - the LOW end, not a roll. Two shipped tables feed the one roll site
+# (altars.gd _next_wait, also used for the first timer in reset() at altars.gd:70): ALTAR_EVERY 60-90 s in
+# a normal battle, TEMPLE_ALTAR_EVERY 65-80 s only while the Temple "constancy" blessing is active
+# (temple.gd:412 - the 65-80 the temple window quotes is that blessing, not the default). true pins every
+# gap to the LOW end of whichever table is live - 60 s normal, 65 s with constancy - so the knob never
+# goes under a shipped bound even after a dev retune. Mean gap 75 -> 60 s = +25 % altars per battle.
+# The karma pair is NOT touched here (its own knob, MOD_KARMA_ALTAR_EVERY_MAX, right below). false = the
+# uniform roll back verbatim.
+const MOD_ALTAR_EVERY_MIN: = true
 # [MOD] Baldur vs Hel are a separate spawn (karma.gd:163, one every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM:
 # ~9.5 of them in a 30 min battle). It is a forced spawn, so nothing above applies to it - no bucket, no pity,
 # no skip, no fit; this const IS the whole roll, and it is a probability, not a weight (0.0 = always Hel,
@@ -467,6 +479,14 @@ const MOD_WINGS_REAWARD: = true
 # in KAFRA_WALK.pool untouched, because mvp_raid.gd:1153 indexes them for its own HUD text; they only stop
 # being offered. Empty list = shipped behaviour back verbatim. Analysis: PATCH_SYSTEM §34.
 const MOD_KAFRA_KEEP: = ["emperium", "ymir", "sweep", "star"]
+
+# [MOD] v47 WHERE the walk-in Kafra stands when she offers the blessing row. Shipped (KAFRA_WALK.dist,
+# kafra_walk.gd _spawn): every Kafra after the first appears on a 18-26 tile ring around the hero - at
+# Player.move_speed 4.0 u/s a 4.5-6.5 s walk per visit (the run's FIRST Kafra is already close, 6-10 from
+# start_dist). MOD_KAFRA_DIST replaces that ring with the MOD_ALTAR_DIST one, 7-10 tiles = 1.75-2.5 s;
+# the shipped three-rung search then tightens 7 -> 4.2 -> 2.1 tiles inside the same far bound, untouched.
+# The first Kafra keeps its shipped 6-10 (knob applies only after it); empty list = shipped back verbatim.
+const MOD_KAFRA_DIST: = [7.0, 10.0]
 
 # ----------------------------------------------------------------------------------------------------------
 # [MOD] G. RHYTHM QoL - the focus circle rides on the character

@@ -459,6 +459,10 @@ func _spawn() -> void :
 	var kw: Dictionary = GameData.KAFRA_WALK
 	var first: = _first
 	var dist: Array = kw.start_dist if first else kw.dist
+	# [MOD v47] MOD_KAFRA_DIST: the walk-in Kafra appears on the 7-10 tile altar ring instead of the
+	# shipped 18-26; the run's first Kafra keeps its shipped 6-10, an empty knob keeps everything shipped.
+	if not first and GameData.MOD_KAFRA_DIST.size() == 2:
+		dist = GameData.MOD_KAFRA_DIST
 	var from: Vector3 = world.player.position
 	var at: = Vector3.INF
 	for k in 3:

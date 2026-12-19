@@ -85,6 +85,10 @@ func reset() -> void :
 
 func _next_wait() -> float:
 	var every: Array = Temple.altar_every(_tier)
+	# [MOD v47] MOD_ALTAR_EVERY_MIN: take the low end of the live table (60 s / 65 s with constancy)
+	# instead of rolling 60-90 / 65-80; false = the shipped uniform roll.
+	if GameData.MOD_ALTAR_EVERY_MIN:
+		return float(every[0])
 	return randf_range(float(every[0]), float(every[1]))
 
 

@@ -1,8 +1,8 @@
 diff --git a/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd b/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd
-index 6b99322..274d1aa 100644
+index 6b99322..bc25d8f 100644
 --- a/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd
 +++ b/work/60_patches/effective_0.3.7.6/scripts/autoload/game_data.gd
-@@ -1,6 +1,510 @@
+@@ -1,6 +1,530 @@
  extends Node
  
  
@@ -40,6 +40,8 @@ index 6b99322..274d1aa 100644
 +#        MOD_ALTAR_BAD_MAX / MOD_ALTAR_BAD_TIER   at most N offers of the guarded bucket per battle
 +#        MOD_ALTAR_SCRIPTED                 the scripted opening order (altars.gd spawn(), v40)
 +#        MOD_ALTAR_SPAWN_CROWD_AT / _STACK_AT     spawn-increasing altars drop out when the map is full
++#        MOD_ALTAR_EVERY_MIN                altar gap pinned to the LOW end of the live table
++#                                           (altars.gd _next_wait; 60 s normal / 65 s with constancy)
 +#        MOD_KARMA_BALDUR                   baldur-vs-hel karma coin (karma.gd)
 +#        MOD_KARMA_ALTAR_EVERY_MAX          ceiling on the karma altar gap; 150 = always the shipped low
 +#        mod_altar_* helpers                the same functions the probe + headless sims call
@@ -56,6 +58,7 @@ index 6b99322..274d1aa 100644
 +#                                           re-award (save.gd wings_of_class, ui/menus.gd, §28)
 +#   F. kafra
 +#        MOD_KAFRA_KEEP                     the fixed walk-offer whitelist (kafra_walk.gd offer(), §34)
++#        MOD_KAFRA_DIST                     the ring a walk-in Kafra appears on (kafra_walk.gd _spawn)
 +#   G. rhythm QoL
 +#        MOD_FOCUS_AT_PLAYER                the Clown/Gypsy focus circle rides on the character
 +#                                           (core/encore.gd place_focus + ui/metronome_hud.gd _process, §45)
@@ -376,6 +379,15 @@ index 6b99322..274d1aa 100644
 +# The 2026-12-12 play-test showed the crowd arm alone almost never arms: the fuse throttles plain spawns from 30 alive (1-in-4..25), so a build that keeps killing pins the crowd far under 102 and thor/freyr/eir keep rolling - past this stack the fuse/cap zone mints no extra mobs anyway, so the reward altars should take the slot.
 +# Read at the roll site in core/altars.gd spawn() beside _crowd_near_cap(); forced spawns (karma/net/debug) bypass the filter.
 +const MOD_ALTAR_SPAWN_STACK_AT: = 0.9
++# [MOD] v47 altar cadence - the LOW end, not a roll. Two shipped tables feed the one roll site
++# (altars.gd _next_wait, also used for the first timer in reset() at altars.gd:70): ALTAR_EVERY 60-90 s in
++# a normal battle, TEMPLE_ALTAR_EVERY 65-80 s only while the Temple "constancy" blessing is active
++# (temple.gd:412 - the 65-80 the temple window quotes is that blessing, not the default). true pins every
++# gap to the LOW end of whichever table is live - 60 s normal, 65 s with constancy - so the knob never
++# goes under a shipped bound even after a dev retune. Mean gap 75 -> 60 s = +25 % altars per battle.
++# The karma pair is NOT touched here (its own knob, MOD_KARMA_ALTAR_EVERY_MAX, right below). false = the
++# uniform roll back verbatim.
++const MOD_ALTAR_EVERY_MIN: = true
 +# [MOD] Baldur vs Hel are a separate spawn (karma.gd:163, one every KARMA_ALTAR_EVERY from KARMA_ALTAR_FROM:
 +# ~9.5 of them in a 30 min battle). It is a forced spawn, so nothing above applies to it - no bucket, no pity,
 +# no skip, no fit; this const IS the whole roll, and it is a probability, not a weight (0.0 = always Hel,
@@ -473,6 +485,14 @@ index 6b99322..274d1aa 100644
 +# being offered. Empty list = shipped behaviour back verbatim. Analysis: PATCH_SYSTEM §34.
 +const MOD_KAFRA_KEEP: = ["emperium", "ymir", "sweep", "star"]
 +
++# [MOD] v47 WHERE the walk-in Kafra stands when she offers the blessing row. Shipped (KAFRA_WALK.dist,
++# kafra_walk.gd _spawn): every Kafra after the first appears on a 18-26 tile ring around the hero - at
++# Player.move_speed 4.0 u/s a 4.5-6.5 s walk per visit (the run's FIRST Kafra is already close, 6-10 from
++# start_dist). MOD_KAFRA_DIST replaces that ring with the MOD_ALTAR_DIST one, 7-10 tiles = 1.75-2.5 s;
++# the shipped three-rung search then tightens 7 -> 4.2 -> 2.1 tiles inside the same far bound, untouched.
++# The first Kafra keeps its shipped 6-10 (knob applies only after it); empty list = shipped back verbatim.
++const MOD_KAFRA_DIST: = [7.0, 10.0]
++
 +# ----------------------------------------------------------------------------------------------------------
 +# [MOD] G. RHYTHM QoL - the focus circle rides on the character
 +# ----------------------------------------------------------------------------------------------------------
@@ -513,7 +533,7 @@ index 6b99322..274d1aa 100644
  
  
  const PIXEL_SIZE: = 0.027
-@@ -2488,9 +2992,10 @@ const COSMETIC_RARITY: = {
+@@ -2488,9 +3012,10 @@ const COSMETIC_RARITY: = {
  
  
  
@@ -525,7 +545,7 @@ index 6b99322..274d1aa 100644
  
  
  
-@@ -9518,6 +10023,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
+@@ -9518,6 +10043,9 @@ const HARMONY_SHARE: = [0.0, 0.03, 0.06, 0.1, 0.15, 0.2]
  
  static func grade_chance(g: int, pity: int) -> float:
  	var base: = float(WEAPON_GRADES[clampi(g, 1, WEAPON_GRADES.size() - 1)].chance)
@@ -535,7 +555,7 @@ index 6b99322..274d1aa 100644
  	return maxf(base, minf(base + GRADE_PITY * clampi(pity, 0, GRADE_PITY_MAX), GRADE_CHANCE_MAX))
  
  
-@@ -11614,12 +12122,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
+@@ -11614,12 +12142,13 @@ const SOUL_POT_REFUND: = [0, 1, 10, 35]
  
  
  const LEGEND_SOUL_PRICE: = 10
@@ -552,7 +572,7 @@ index 6b99322..274d1aa 100644
  const UNIQUE_HELL_MULT: = 2.0
  
  
-@@ -12315,9 +12824,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
+@@ -12315,9 +12844,10 @@ const U_CLONE_CLASS_COLORS: = {"swordsman": Color(0.95, 0.45, 0.35), "thief": Co
  
  
  
@@ -690,7 +710,7 @@ index daed3ee..abd96cd 100644
  	if uid != "" and slot == "wings" and not wings_of_class(storage_item(uid), class_id):
  		return
 diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd b/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd
-index 2f5e1da..1f5d6e2 100644
+index 2f5e1da..5185d8d 100644
 --- a/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd
 +++ b/work/60_patches/effective_0.3.7.6/scripts/core/altars.gd
 @@ -33,6 +33,23 @@ var _prayers: = {}
@@ -717,7 +737,7 @@ index 2f5e1da..1f5d6e2 100644
  func reset() -> void :
  	for a in waiting:
  		if is_instance_valid(a.node):
-@@ -51,6 +68,17 @@ func reset() -> void :
+@@ -51,12 +68,27 @@ func reset() -> void :
  	_prayers = {} if world != null and world.net != null and world.net.is_client() else Temple.prayers(cid)
  	_drawn.clear()
  	_timer = _next_wait()
@@ -735,7 +755,17 @@ index 2f5e1da..1f5d6e2 100644
  
  
  
-@@ -246,15 +274,35 @@ const ALTAR_MIN_GAP: = 4.6
+ 
+ func _next_wait() -> float:
+ 	var every: Array = Temple.altar_every(_tier)
++	# [MOD v47] MOD_ALTAR_EVERY_MIN: take the low end of the live table (60 s / 65 s with constancy)
++	# instead of rolling 60-90 / 65-80; false = the shipped uniform roll.
++	if GameData.MOD_ALTAR_EVERY_MIN:
++		return float(every[0])
+ 	return randf_range(float(every[0]), float(every[1]))
+ 
+ 
+@@ -246,15 +278,35 @@ const ALTAR_MIN_GAP: = 4.6
  
  
  
@@ -773,7 +803,7 @@ index 2f5e1da..1f5d6e2 100644
  		var from: = world.player.position
  		for k in 8:
  			var p: = world.map.reachable_point(from + Vector3(float(GameData.ALTAR_DIST[0]), 0, 0).rotated(Vector3.UP, TAU * k / 8.0 + randf() * 0.5), from)
-@@ -263,12 +311,82 @@ func _free_spot(any_gap: = false) -> Vector3:
+@@ -263,12 +315,82 @@ func _free_spot(any_gap: = false) -> Vector3:
  			if any_gap or waiting.all( func(a): return Vector2(p.x - a.pos.x, p.z - a.pos.z).length() >= ALTAR_MIN_GAP):
  				best = p
  				break
@@ -856,7 +886,7 @@ index 2f5e1da..1f5d6e2 100644
  
  func _free_spot_try(near: float, far: float, any_gap: bool) -> Vector3:
  	var best: = Vector3.INF
-@@ -391,7 +509,45 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+@@ -391,7 +513,45 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
  		for id in GameData.ALTARS:
  			if GameData.ALTARS[id].get("once", false) and (taken.has(id) or waiting.any( func(w): return str(w.get("id", "")) == id)):
  				skip.append(id)
@@ -902,7 +932,7 @@ index 2f5e1da..1f5d6e2 100644
  		if pick == "":
  			return
  		_drawn.append(pick)
-@@ -448,6 +604,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
+@@ -448,6 +608,21 @@ func spawn(force: = "", where: = Vector3.INF, pray: = "") -> void :
  
  
  
@@ -940,7 +970,7 @@ index f8ab40e..44bdc95 100644
  	for i in 6:
  		var c: = world.map.find_point_around(p.position, GameData.FOCUS_NEAR, GameData.FOCUS_FAR)
 diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd b/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd
-index 56c4e01..3b82711 100644
+index 56c4e01..bd8c856 100644
 --- a/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd
 +++ b/work/60_patches/effective_0.3.7.6/scripts/core/enemy.gd
 @@ -280,6 +280,28 @@ var blood_chained: bool:
@@ -952,7 +982,7 @@ index 56c4e01..3b82711 100644
 +const MOD_TIME_SCALE_CAP: = 3.0
 +# [MOD] one-shot proof that this (patch-layer) script is the one the running process loaded.
 +# Enemy.setup() fires on every spawn in every mode, so the probe lands within seconds of a run start.
-+const MOD_TAG: = "mod-v44 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 stagger_quiet=1 focus_circle=on_me karma_altar=150 oath_null=[kyrie,wounds]"
++const MOD_TAG: = "mod-v47 on 0.3.7.6 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 stagger_quiet=1 focus_circle=on_me karma_altar=150 oath_null=[kyrie,wounds] altar_every=min kafra_dist=[7,10]"
 +static var mod_probe_done: = false
 +static var mod_probe_spawns: = 0
 +static var mod_clock_capped: = 0
@@ -1076,7 +1106,7 @@ index 3c3a3fb..b8cf469 100644
  	* (GameData.PRIDE_CARD if world.pride_on() else 1.0):
  		world._drop_item(at + Vector3(0.6, 0, 0), "card", card)
 diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd b/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd
-index 5bb3531..67c0b8f 100644
+index 5bb3531..710084a 100644
 --- a/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd
 +++ b/work/60_patches/effective_0.3.7.6/scripts/core/kafra_walk.gd
 @@ -254,6 +254,13 @@ func offer(first: = false) -> Array:
@@ -1093,6 +1123,17 @@ index 5bb3531..67c0b8f 100644
  	pool.shuffle()
  	if first:
  		pool.erase("star")
+@@ -452,6 +459,10 @@ func _spawn() -> void :
+ 	var kw: Dictionary = GameData.KAFRA_WALK
+ 	var first: = _first
+ 	var dist: Array = kw.start_dist if first else kw.dist
++	# [MOD v47] MOD_KAFRA_DIST: the walk-in Kafra appears on the 7-10 tile altar ring instead of the
++	# shipped 18-26; the run's first Kafra keeps its shipped 6-10, an empty knob keeps everything shipped.
++	if not first and GameData.MOD_KAFRA_DIST.size() == 2:
++		dist = GameData.MOD_KAFRA_DIST
+ 	var from: Vector3 = world.player.position
+ 	var at: = Vector3.INF
+ 	for k in 3:
 diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd b/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd
 index 029590e..6a32847 100644
 --- a/work/60_patches/effective_0.3.7.6/scripts/core/karma.gd
@@ -1559,7 +1600,7 @@ index a4c029f..0fd8e09 100644
  	and not bool(e.def.get("dummy", false)) and e.special != "runner" and e.id != str(GameData.RUNNER.mob)\
  	and randf() < GameData.oath_value("kyrie", kr, 0.0):
 diff --git a/work/60_patches/effective_0.3.7.6/scripts/core/player.gd b/work/60_patches/effective_0.3.7.6/scripts/core/player.gd
-index 2f009a7..9c5edb8 100644
+index 2f009a7..97077e1 100644
 --- a/work/60_patches/effective_0.3.7.6/scripts/core/player.gd
 +++ b/work/60_patches/effective_0.3.7.6/scripts/core/player.gd
 @@ -1,6 +1,41 @@
@@ -1599,7 +1640,7 @@ index 2f009a7..9c5edb8 100644
 +# the Lv 443 / 40-minute mark (35.3M -> 53.0M XP), not +50%. It also raises Class Lv, because Class
 +# EXP is roundi(xp_gained), which this feeds. See PATCH_SYSTEM.md §14.
 +const MOD_XP_MULT: = 1.5
-+const MOD_TAG: = "mod-v44 on 0.3.7.3 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9 focus_circle=on_me karma_altar=150 oath_null=[kyrie,wounds]"
++const MOD_TAG: = "mod-v47 on 0.3.7.6 caps: clock=3.0 tower_floor=90 trap_pct=0.10 mechanics_pct=0.15 choice_w=[52,27,15,6]@luk42->[0.01,20,47.5,32.5] xp=1.5 crumb=1.25 crumb_sites=2 pot_up=[30,18] pot_same=0.85 perfect=0.80 pot_junk=[def,heal,broken,stagger,hp,haste,mech]@0.2 refine=x2 grade=[1,1.15,1.5,2,2.6] altar_bucket=[good12,mid3,bad0.05] altar_bad_max=1 altar_script=[thor,emp,emp,emp,thor,thor] karma_baldur=0.5 gacha_odds=[40,30,15,10,5] event_w=emperium9 emp_every=9 emp_grow=1.4 emp_time=15 emp_prizes=[5,7,9,12,16] mvp_card=2.4 morroc_spawn=2.0 power_w=[49,49,1,1] power_rate=1.0 wings=free+transfer+sell+reaward card_batch=1 card_stack=1 probe_ms=1000 drop_glow=1,max8 death_vanish=1,boss=0 altar_dist=[7,10]min=4.0 altar_crowd=0.85 altar_stack=0.9 focus_circle=on_me karma_altar=150 oath_null=[kyrie,wounds] altar_every=min kafra_dist=[7,10]"
 +
  
  signal leveled_up
