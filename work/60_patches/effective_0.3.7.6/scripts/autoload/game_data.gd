@@ -219,8 +219,8 @@ const MOD_ALTAR_MIN: = 4.0
 # deep. baldur is not in this pool at all - it comes from the karma timer, and its nerf is MOD_KARMA_BALDUR.
 const MOD_ALTAR_TIER: = {
 	"good": ["emperium", "valkyrie"],
-	"mid": ["yggdrasil", "loki", "ullr"],
-	"bad": ["freyja", "niflheim", "thor", "eir", "skadi", "freyr", "vidarr", "odin"],
+	"mid": ["yggdrasil", "loki"],
+	"bad": ["freyja", "niflheim", "thor", "eir", "skadi", "ullr", "freyr", "vidarr", "odin"],
 }
 # [MOD v39] the weight of ONE altar of that bucket - a ratio on the FIRST roll of the battle, not a percent.
 # The realised number over a whole battle is NOT this divided by the pool, because the shipped repeat decay
