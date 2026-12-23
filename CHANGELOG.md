@@ -10,6 +10,12 @@ Every entry names the pack it produced (or "installed") so a sha256 from `./play
 Never delete an entry; append above.
 
 ---
+**2026-12-23** — **Morroc timing: `MOD_MORROC_FIXED_AT_FROM` (built `e26fd1f3bcced2cb…`, NOT installed)** — the normal spawn's random `randf_range()` was 300–360 s (`MORROC.from` 300 + `window` 60), not 4–6 min.
+The new knob pins it to the shipped lowest time, 300 s = 5:00, while `MOD_MORROC_SPAWN = 2.86` keeps the normal chance roll always passing.
+The original random line remains for `false`; Endless and the Infinite finale are unchanged.
+`./build.sh` passed compile, lint, member and shadow audits. Play-test owed (PLAN §1).
+
+---
 **2026-12-19** — **mod v47: `MOD_ALTAR_EVERY_MIN` + `MOD_KAFRA_DIST` — the altar gap pinned to its low end, the Kafra walk on the altar ring (built + installed `43bd37070c0c0441…`)** — the asks: "make the spawn period of the altar use the minimum number — I remember 65-80, I want 65, do not go under the lowest value" and "make the Kafra blessing stand near my unit like `MOD_ALTAR_DIST`". Findings (§50, pristine 0.3.7.6): the gap is TWO tables behind ONE roll site — `ALTAR_EVERY 60-90` s default, `TEMPLE_ALTAR_EVERY 65-80` s only under the Temple constancy blessing (`temple.gd:412`; the 65-80 is what the temple window quotes) — and `altars.gd _next_wait()` also arms the FIRST altar timer (`:70`). The knob `MOD_ALTAR_EVERY_MIN = true` (group B) early-returns the live table's LOW end: 60 s normal / 65 s constancy — never under a shipped bound, a dev retune is followed; mean 75 → 60 s = +25 % altars. The Kafra walk stands on `KAFRA_WALK.dist 18-26` tiles after its first visit (`start_dist 6-10`); `MOD_KAFRA_DIST = [7,10]` (group F) replaces that ask in `_spawn()` for every Kafra AFTER the first (the first already ships closer), the shipped 3-rung search tightens 7 → 4.2 → 2.1 inside the same far bound. Two insertions, six inserted lines, **zero rewritten shipped lines, zero lint-allow rows**. `MOD_TAG` (stale `mod-v44 on 0.3.7.3` since the v45/v46 retunes) bumped in player.gd + enemy.gd to `mod-v47 on 0.3.7.6` + tokens `altar_every=min kafra_dist=[7,10]`. `./build.sh --deep --install` clean; `mk_probe.py 0.3.7.6` unaffected. Play-test owed (PLAN §1).
 
 ---

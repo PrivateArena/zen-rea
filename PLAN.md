@@ -6,6 +6,8 @@ Procedure lives in `AGENTS.md`.
 
 ## 1. Play-test mod v47 on 0.3.7.6 *(human — `./play.sh`, no args after `--`)*
 
+**Morroc timing follow-up (`e26fd1f3bcced2cb…`) is NOT installed.** `MOD_MORROC_FIXED_AT_FROM = true` should start the normal Satan Morroc omen/boss at 5:00 instead of a random 5:00–6:00 when eligible; `MOD_MORROC_SPAWN` remains 2.86, and Endless/finale timing is unchanged. Play-test before installing.
+
 **v47 (`43bd37070c0c0441…`) IS installed** on official 0.3.7.6 — everything through v44 plus the v45/v46 bucket retunes rides in it. New in v47 (§50): altars should land on the **flat low end of the shipped range** — every ~60 s (every ~65 s while the Temple "constancy" blessing is on), the first one at ≈ 1:00 instead of ≈ 1:15 — and every Kafra walk-in **after the first** should stand 7-10 tiles from the hero (the first visit still appears at 6-10, as shipped). Probe token: `altar_every=min kafra_dist=[7,10]`.
 
 **v44 (`486782200a63606d…`) was installed** on official 0.3.7.3 — everything below (v43 karma cadence, v42 focus, v39 buckets, v40 script) rides in it. New in v44: `MOD_OATH_NULL` (§47) — swear **Kyrie Eleison** and/or **Heridas abiertas** (Open Wounds) at any rank: mobs should spawn with **no Kyrie barrier** (no "Kyrie" numbers, no blue tint, hits are never absorbed) and healing should be **un-cut by the oath** — the Character sheet's "Curación recibida" reads 100% outside Hell and 75% at Hell ≥ 2 (that 75 % is the shipped Hell penalty, not the oath), and the heal-per-second cap only appears from Hell ≥ 2. The points still pay: the run line "Juramento <pts>", the zeny/materials/XP/score bonuses all count both oaths as sworn.

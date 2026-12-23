@@ -1,5 +1,8 @@
 # AGENTS.md — Midgard Survivors RE
 
+**Global override:** Skip `zcodegraph` in this repository because frequent codebase changes make its index unreliable.
+Use `grep` and direct file reads instead.
+
 **Skill to load for any RE work here: `godot-re`** (`zskill -a get -i godot-re`) — it carries the verified command
 recipes, the quirk table and the prohibitions. **This file is procedure only**: what the target is, where the work
 lives, the commands, the house rules. Everything else moved out on 2026-12-05:

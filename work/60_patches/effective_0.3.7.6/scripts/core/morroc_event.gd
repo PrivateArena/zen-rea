@@ -273,6 +273,10 @@ func plan() -> void :
 
 
 		if latest > float(data.from):
+			# [MOD] MOD_MORROC_FIXED_AT_FROM: use the shipped lowest time and skip the random delay.
+			if GameData.MOD_MORROC_FIXED_AT_FROM:
+				_planned_at = float(data.from)
+				return
 			_planned_at = randf_range(float(data.from), minf(latest, float(data.from) + float(data.get("window", 1000000000.0))))
 
 

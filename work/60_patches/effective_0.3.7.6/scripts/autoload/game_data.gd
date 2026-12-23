@@ -26,6 +26,7 @@ extends Node
 #        MOD_LEGEND_MULT                    legendary base rate - scales the 2 LEGENDARY consts in place
 #        MOD_MVP_CARD_MULT                  MVP card drop chance (World._kill + the hell shadow MVPs)
 #        MOD_MORROC_SPAWN                   the two Satan Morroc spawn rolls (MorrocEvent.plan/_schedule)
+#        MOD_MORROC_FIXED_AT_FROM           pin the normal spawn to MORROC.from (5:00)
 #        MOD_POWER_W / MOD_POWER_RATE       power-drop mix + rate (World._drop_specials/_break_prop);
 #                                           helpers mod_power_chance()/mod_power_pick() below
 #   B. altars & karma
@@ -105,15 +106,15 @@ const MOD_LEGEND_MULT: = 4.0
 # and world.hell_late.shadow_down (hell shadow MVPs). 2.4 => 0.285 * 2.4 = 0.684 per MVP kill.
 const MOD_MVP_CARD_MULT: = 2.4
 
-# [MOD] MOD_MORROC_SPAWN: multiplier on the two Satan Morroc spawn rolls only. MorrocEvent.plan()
-# (one roll per normal run, MORROC.chance 0.35 -> 0.70) and MorrocEvent._schedule() (the endless
-# re-roll every MORROC.endless_every, 0.3 -> 0.6, still spaced by endless_gap 300s). Nothing else
-# on the path is touched: the danger >= MORROC.min_danger gate, the 300-360s window, the hard
-# deadline at stage-MVP minus (mvp_gap + omen), the 5s retry, the open-arena search and the
-# one-per-normal-run limit all stay as shipped, so 2.0 raises the per-run rate to ~70% x P(arena).
-# Values >= 2.86 make the roll itself always pass; only then does the arena search / deadline
-# become the whole remaining risk on tight dungeon maps.
+# [MOD] MOD_MORROC_SPAWN: multiplier on the two Satan Morroc spawn rolls.
+# MorrocEvent.plan() rolls once per normal run; MorrocEvent._schedule() rolls again in Endless.
+# At 2.86, 0.35 * 2.86 >= 1.0, so the normal chance roll always passes.
+# The danger gate, MVP deadline, retry, arena search and one-per-run limit remain unchanged.
 const MOD_MORROC_SPAWN: = 2.86
+
+# [MOD] MOD_MORROC_FIXED_AT_FROM: true pins the normal spawn to MORROC.from (300 s = 5:00).
+# Set false to restore the shipped random window from MORROC.from through MORROC.from + MORROC.window.
+const MOD_MORROC_FIXED_AT_FROM: = true
 
 
 # [MOD] MOD_POWER_W: the MIX of power drops, in percent of every power drop that spawns (rows sum to 100).
